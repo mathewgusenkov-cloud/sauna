@@ -13,7 +13,8 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.3.1
+  SAUNA PANEL  ·  build 1.6.0
+  The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
   Test / demo switches (add to the URL):   ?demo=1  fast fake sauna      ?mock=1  realistic fake sauna for bug testing
@@ -433,7 +434,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.5.4";
+const VERSION = "1.6.0";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -448,29 +449,41 @@ const CFG = {
   authStrikes: 2, authRetryMs: 4000,  /* a single rejected token must not sign the panel out */
   ambientMs: 0,                       // 0 = controls never fade on their own (panel stays full until it sleeps)
   sleepMs: 60 * 60000,                // 1 hr with no touch -> ember dim screen (only when the sauna is off)
-  slideMinMs: 350,
-  maxSessionMin: 60, sessionMin: 240,   // every start asks for a 4 hr session (Xenio applies onTime at the next start, not mid-session)                  // his heater ends sessions at 1 hr (max on-time setting); add time never asks for more                    // a slide to start faster than this is treated as a wipe, not a start
+  slideMinMs: 350,                    // a slide to start faster than this is treated as a wipe, not a start
+  sessionMin: 240,                    // every start asks for a 4 hr session (Xenio applies onTime at the next start, not mid-session)
   dryC: 82, dryMin: 50, dryOnTime: 60, dryFromC: 49,   /* dry-out: Turn off after a session that reached 120°F (49°C) holds 180°F (82°C) for 50 min.
                                                        The heater only takes whole hours, so it restarts with onTime 60 as a backstop and the panel stops it at 50 */
-  coldC: 40,
+  coldC: 40,                          // a session that starts below 104°F is a cold start (walls and rocks at room temperature)
   roomC: 21, heatEqC: 130,             /* ready time on a panel that missed the start: assume a 70°F room, and a room that would level off near 266°F
-                                         if the thermostat never cut in. heatEqC is the calibration knob: raise it if early guesses run late */                          // a session that starts below 104°F is a cold start (walls and rocks at room temperature)
+                                         if the thermostat never cut in. heatEqC is the calibration knob: raise it if early guesses run late */
   deviceStaleMs: 45 * 60000,          // no word from the sauna for this long = treat it as offline
   musicPackage: "com.spotify.music",
   renderScale: 1, base: "https://prod.myharvia-cloud.net",
+  logUrl: "",                         // session logger endpoint (Google Apps Script web app). Empty = logging off
+  logEveryMs: 60000,                  // one temperature sample a minute while the sauna runs
 };
 const qs = new URLSearchParams(location.search), REAL_KIOSK = (() => { try { return typeof window.fully !== "undefined" && Object.keys(localStorage).some(k => k.indexOf("CognitoIdentityServiceProvider") === 0); } catch (e) { return false; } })(), DEMO_URL = qs.has("demo") && !REAL_KIOSK, MOCK_URL = qs.has("mock") && !REAL_KIOSK;
 
 /* =====================================================  SMALL UTILITIES  ===================================================== */
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wall = () => Date.now(), now = () => performance.timeOrigin + performance.now();   // now() never jumps when the tablet corrects its clock
 const c2f = c => c * 9 / 5 + 32, f2c = f => (f - 32) * 5 / 9;
-const store = { ok: true, get(k, d) { try { const v = localStorage.getItem("sauna." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("sauna." + k, JSON.stringify(v)); } catch (e) {} } };
+const store = { ok: true, get(k, d) { try { const v = localStorage.getItem("sauna." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("sauna." + k, JSON.stringify(v)); return true; } catch (e) { if (!store.full) { store.full = true; setTimeout(() => log("storage full: " + k + " not saved"), 0); } return false; } } };
 try { localStorage.setItem("sauna.t", "1"); if (localStorage.getItem("sauna.t") !== "1") throw 0; localStorage.removeItem("sauna.t"); } catch (e) { store.ok = false; }
-const _l = store.get("log", []), LOG = Array.isArray(_l) ? _l : []; function log(msg) { const line = new Date().toISOString().slice(5, 19).replace("T", " ") + "  " + msg; LOG.push(line); while (LOG.length > 120) LOG.shift(); store.set("log", LOG); if (window.console) console.log("[sauna] " + msg); }
+/* session logger queue (see SESSION LOGGER). Declared up here so log() can forward glitches to it */
+const _lq = store.get("logq", []), LOGQ = Array.isArray(_lq) ? _lq : []; let logOn = null;   // null until the first report: only the wall tablet logs
+let logSeq = store.get("logSeq", 0);   // numbers every record, so the sheet can drop a batch it already has (a reply lost on bad Wi-Fi gets the batch sent twice)
+function logRec(k, o) { if (!logOn) return; LOGQ.push(Object.assign({ n: ++logSeq, t: Date.now(), k }, o)); store.set("logSeq", logSeq); while (LOGQ.length > 3000) LOGQ.shift(); store.set("logq", LOGQ); }
+const GLITCH = /NOT|failed|unreachable|rejected|storage full|view error|unhandled|^error:|graphics|landed after|arrived late|session ended:/;
+const _l = store.get("log", []), LOG = Array.isArray(_l) ? _l : []; function log(msg) { const line = new Date().toISOString().slice(5, 19).replace("T", " ") + "  " + msg; LOG.push(line); while (LOG.length > 120) LOG.shift(); store.set("log", LOG); if (GLITCH.test(msg)) logRec("err", { m: String(msg).slice(0, 200) }); if (window.console) console.log("[sauna] " + msg); }
 /* 1.5.4 heater trace: every command this panel sends and every change in what the heater reports, raw (nothing rounded or
    clamped), kept on this device. Read it in Diagnostics or copy it whole with "Copy heater log" */
-const _tr = store.get("trace", []), TRACE = Array.isArray(_tr) ? _tr : []; let traceLast = "";
-function trace(k, o) { TRACE.push(Object.assign({ t: new Date().toISOString(), k }, o)); while (TRACE.length > 2000) TRACE.shift(); store.set("trace", TRACE); }
+/* 1.6.0: a heater line is kept when something real changes (or every 5 min), not on every poll, and the log is saved once a minute
+   instead of every 10 s (the old way rewrote up to 2,000 lines each poll and could fill storage). Commands are still saved the moment they go out */
+const _tr = store.get("trace", []), TRACE = Array.isArray(_tr) ? _tr : []; let traceLast = "", traceAt = 0, traceDirty = false;
+const TRACE_NOISE = ["remainingTime", "wifiRSSI", "msgId", "timestamp"], quiet = o => { const q = {}; for (const k in o) if (TRACE_NOISE.indexOf(k) < 0) q[k] = o[k]; return q; };
+function traceSave() { if (traceDirty) { traceDirty = false; store.set("trace", TRACE); } }
+function trace(k, o) { TRACE.push(Object.assign({ t: new Date().toISOString(), k }, o)); while (TRACE.length > 2000) TRACE.shift(); traceDirty = true; if (k !== "heater") traceSave(); }
+setInterval(traceSave, 60000); addEventListener("pagehide", traceSave); document.addEventListener("visibilitychange", () => { if (document.hidden) traceSave(); });
 const traceLine = e => new Date(e.t).toTimeString().slice(0, 8) + "  " + (e.k === "heater" ? "temp " + e.data.temperature + "C  tgt " + e.state.targetTemp + "  heat " + (e.data.heatOn ? 1 : 0) + "  st " + e.state.statusCodes + "  rem " + e.data.remainingTime : e.k + " " + JSON.stringify(e.payload) + (e.err ? "  ERR " + e.err : ""));
 const fullyApi = () => (typeof window.fully === "object" && window.fully) || null;
 function fullyCall(fn, ...a) { try { const f = fullyApi(); if (f && typeof f[fn] === "function") return f[fn](...a); } catch (e) { log("fully." + fn + " failed: " + e); } return undefined; }
@@ -546,7 +559,7 @@ class MockHarvia {
 const S = { name: String(store.get("name", "Sauna") || "Sauna").slice(0, 40), active: false, target: clamp(Number(store.get("target", 80)) || 80, CFG.minC, CFG.maxC), light: false, temp: null, remaining: 0, door: false, heatOn: false, atTemp: false,
             rep: { active: null, light: null, target: null }, repFrom: 0, online: true, deviceOk: true, signedIn: false, lastOk: 0, phase: "idle" /* idle | starting | stopping */, endedAt: 0, endWhy: "", failNote: "", dataAt: 0, lastRem: 0, startedAt: 0, onTime: null };
 let authFails = 0, cancelHold = () => {}, cancelDrag = () => {}, rawDiag = "";
-let lastPollAt = 0, cancelStartsBefore = 0, startGen = 0, startsInFlight = 0, lateStartRiskUntil = 0;
+let lastPollAt = 0, cancelStartsBefore = 0, startGen = 0, lateStartRiskUntil = 0;
 let api = null, useF = store.get("unit", "F") === "F", pulse = 0, fastUntil = 0, polling = false, pollTimer = 0, failCount = 0, hist = [], wasReady = false, lastTouch = now(), bootAt = now();
 let dry = null, onTimeFixAt = 0;   // dry: the switch-over into a dry-out { t: target °C, on: onTime min, stage: "stopping" | "starting" }
 const isDrying = () => S.active && S.target === CFG.dryC && S.onTime === CFG.dryOnTime;   // works for a dry-out started from any panel
@@ -566,11 +579,11 @@ async function poll() { if (polling || !S.signedIn) return schedulePoll(); polli
   polling = false; checkPending(); render(); schedulePoll(); }
 
 function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wasActive = S.active;
-  { const key = JSON.stringify([r, d]); if (key !== traceLast) { traceLast = key; trace("heater", { state: r, data: d, stateTs: st.timestamp, dataTs: tl.timestamp }); } }
+  { const key = JSON.stringify([quiet(r), quiet(d)]); if (key !== traceLast || now() - traceAt > 300000) { traceLast = key; traceAt = now(); trace("heater", { state: r, data: d, stateTs: st.timestamp, dataTs: tl.timestamp }); } }
   if (r.displayName && r.displayName !== S.name) { S.name = String(r.displayName).slice(0, 40); store.set("name", S.name); }
   let tgt = Number(r.targetTemp); if (tgt > 110) tgt = f2c(tgt);                        // defensive: if a panel ever reports °F
   if (isFinite(tgt) && tgt > 0) { S.rep.target = clamp(Math.round(tgt), CFG.minC, CFG.maxC); take("target", S.rep.target); }
-  if ("active" in r) { S.rep.active = bool(r.active); take("active", S.rep.active); } if ("light" in r) { S.rep.light = bool(r.light); take("light", S.rep.light); }   // S.rep = what the sauna itself says, even while our own change is being held on screen
+  if ("active" in r) { S.rep.active = bool(r.active); take("active", S.rep.active); if (S.rep.active === false && noticeId === "maybeOn" && $("notice").classList.contains("show")) notify("The sauna is off", "It confirmed the stop."); } if ("light" in r) { S.rep.light = bool(r.light); take("light", S.rep.light); }   // S.rep = what the sauna itself says, even while our own change is being held on screen
   rawDiag = "status " + r.statusCodes + "   unit " + r.tempUnit + "   tgt " + r.targetTemp + "   state ts " + st.timestamp + "   data ts " + tl.timestamp + "   rem " + d.remainingTime + "   onTime " + r.onTime; if (r.onTime != null && isFinite(Number(r.onTime))) S.onTime = Number(r.onTime); const sc = parseInt(r.statusCodes, 10); if (isFinite(sc)) { S.door = !!(sc & 2); S.atTemp = !!(sc & 32); }
   const tRaw = d.temperature, t = Number(tRaw); if (tRaw != null && tRaw !== "" && isFinite(t) && t > -30 && t < 160) S.temp = t;
   const rRaw = d.remainingTime, rm = Number(rRaw); if (rRaw != null && rRaw !== "" && isFinite(rm)) S.remaining = Math.max(0, rm); S.heatOn = !!d.heatOn; if (S.active && S.remaining > 0) S.lastRem = S.remaining;
@@ -585,17 +598,43 @@ function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wa
   if (!S.active && !dry && S.phase === "idle" && S.onTime === CFG.dryOnTime && now() - onTimeFixAt > 60000) {   // after a dry-out: next session 4 hr again, target back to what it was
     onTimeFixAt = now(); const p = { onTime: CFG.sessionMin }, was = store.get("preDry", null); if (was && S.target === CFG.dryC) { p.targetTemp = was; S.target = was; hold.target = now() + CFG.holdMs; } sendCmd(p, "after dry-out"); }
   if (!S.active && !dry && S.temp != null && S.temp < 35) store.set("roomSeen", { c: S.temp, t: wall() });   // the room just before a session, for panels that miss the start
-  store.set("target", S.target); }
+  store.set("target", S.target); logTick(r.statusCodes); }
+
+/* =====================================================  SESSION LOGGER  =====================================================
+   1.6.0: the wall tablet sends what the sauna did to a private Google Sheet, so every session can be checked afterwards:
+   one sample a minute while it runs (actual, target, the ready estimate), every command, a summary when it ends, glitches,
+   and a daily heartbeat. Records wait in a queue here and go out in batches, so nothing is lost while the Wi-Fi is down.
+   Only the wall tablet logs (a phone would double every session); demo and mock never log. Nothing here sends to the heater. */
+let logSampleAt = 0, logSending = false, logWaitUntil = 0, logFails = 0, sess = store.get("sess", null);
+function logTick(status) {
+  if (logOn === null) { logOn = !!CFG.logUrl && !DEMO_URL && !MOCK_URL && !!fullyApi() && !(api instanceof MockHarvia); if (!logOn) LOGQ.length = 0; }
+  if (!logOn || api instanceof MockHarvia) return;
+  const t = wall(), on = S.rep.active === true;
+  if (on && !sess) { sess = { id: t, start: t, startC: S.temp, tgt: S.rep.target, peak: S.temp, peakAt: t, readyAt: 0, eta0: null, eta0At: 0 };
+    logRec("start", { id: sess.id, c: S.temp, tgt: S.rep.target, dry: isDrying() || dry ? 1 : 0 }); }
+  if (sess) { if (S.temp != null && (sess.peak == null || S.temp > sess.peak)) { sess.peak = S.temp; sess.peakAt = t; } if (!sess.readyAt && isReady()) sess.readyAt = t;
+    if (sess.eta0 == null && !isReady()) { const e = eta(); if (e != null) { sess.eta0 = e; sess.eta0At = t; } } }
+  if (on && t - logSampleAt >= CFG.logEveryMs) { logSampleAt = t; store.set("sess", sess);
+    logRec("s", { id: sess.id, c: S.temp, tgt: S.rep.target, heat: S.heatOn ? 1 : 0, rdy: isReady() ? 1 : 0, eta: eta(), rem: S.remaining, st: status, dry: isDrying() ? 1 : 0 }); }
+  if (sess && S.rep.active === false) { const s = sess, m = x => x ? Math.round((x - s.start) / 60000) : null; sess = null; store.set("sess", null);
+    logRec("end", { id: s.id, min: m(t), startC: s.startC, tgt: s.tgt, peak: s.peak, peakMin: m(s.peakAt), readyMin: m(s.readyAt), eta0: s.eta0, eta0Min: m(s.eta0At), why: S.endedAt && now() - S.endedAt < 60000 ? S.endWhy : "panel" }); }
+  if (t - store.get("hbAt", 0) > 864e5) { store.set("hbAt", t); logRec("hb", { ver: VERSION, q: LOGQ.length, trace: TRACE.length, frameMs: Math.round(quality.avg), w: Math.round(W), h: Math.round(H), ready: readyDiag() }); }
+  logFlush(); }
+async function logFlush() { if (!logOn || logSending || !LOGQ.length || now() < logWaitUntil) return; logSending = true; const batch = LOGQ.slice(0, 200);
+  try { const res = await withTimeout(fetch(CFG.logUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 1, dev: api.deviceId || "", ver: VERSION, recs: batch }) }), CFG.fetchTimeoutMs, "session log");
+    const j = await res.json().catch(() => null); if (!j || !j.ok) throw new Error((j && j.error) || "HTTP " + res.status);
+    LOGQ.splice(0, batch.length); store.set("logq", LOGQ); logFails = 0; logWaitUntil = 0; }
+  catch (e) { logWaitUntil = now() + Math.min(30, 2 ** logFails) * 60000; if (logFails++ === 0) console.log("[sauna] session log not sent: " + e.message); }   // not log(): a dead endpoint must not fill the panel's own log
+  logSending = false; if (LOGQ.length && !logWaitUntil) setTimeout(logFlush, 2000); }
 
 /* commands: optimistic, then verified against what the sauna itself reports */
 function forceStop(why, show) { const t = now(); if (show) { S.phase = "stopping"; pulse = .4; } pending.active = { want: false, auto: true, sentAt: t, until: t + CFG.stopVerifyMs, resendAt: t + 8000, tries: 1 }; hold.active = t + CFG.holdMs; S.active = false; sendCmd({ active: 0 }, why).then(() => goFast()); }
-async function sendCmd(payload, why) { try { const res = await api.set(payload); log("sent " + JSON.stringify(payload)); trace("sent", { payload, why, res }); return true; } catch (e) { log("send failed (" + why + "): " + e.message); trace("send-failed", { payload, why, err: e.message }); if (e.kind === "auth") schedulePoll(0); return false; } }
+async function sendCmd(payload, why) { try { const res = await api.set(payload); log("sent " + JSON.stringify(payload)); trace("sent", { payload, why, res }); logRec("cmd", { p: payload, why, ok: 1 }); return true; } catch (e) { log("send failed (" + why + "): " + e.message); trace("send-failed", { payload, why, err: e.message }); logRec("cmd", { p: payload, why, ok: 0, err: String(e.message).slice(0, 120) }); if (e.kind === "auth") schedulePoll(0); return false; } }
 function goFast() { fastUntil = now() + CFG.fastForMs; schedulePoll(1200); }
-function setLight(on) { if (!S.signedIn) return; const prev = S.light; S.light = on; hold.light = now() + CFG.holdMs; pending.light = { want: on, sentAt: now(), until: now() + CFG.lightVerifyMs }; render(); sendCmd({ light: on ? 1 : 0 }, "light").then(ok => { if (!ok) { if (pending.light && pending.light.want === on) { delete pending.light; hold.light = 0; S.light = prev; } render(); notify("Couldn't reach the sauna", "The light didn't change. Check the Wi-Fi, or use the wall panel."); } goFast(); }); }
 let tgtTimer = 0, tgtBase = null; function setTarget(c) { if (!S.signedIn || isDrying()) return; c = clamp(Math.round(c), CFG.minC, CFG.maxC); if (c === S.target) return; if (tgtBase === null) tgtBase = S.target; S.target = c; hold.target = now() + CFG.holdMs + 1000; pulse = Math.max(pulse, .3); render(); clearTimeout(tgtTimer);
   tgtTimer = setTimeout(() => { const want = S.target, base = tgtBase; tgtBase = null; hold.target = now() + CFG.holdMs; pending.target = { want, sentAt: now(), until: now() + CFG.targetVerifyMs }; sendCmd({ targetTemp: want }, "target").then(ok => { if (!ok) { const mine = pending.target && pending.target.want === want; if (mine) delete pending.target; if (mine && tgtBase === null) { hold.target = 0; S.target = S.rep.target !== null ? S.rep.target : (base !== null ? base : S.target); render(); notify("Couldn't reach the sauna", "The temperature wasn't changed."); } } goFast(); }); }, 700); }
-function sendStart(why, gen) { const sentAt = now(); startsInFlight++;
-  return sendCmd({ active: 1, targetTemp: S.target, onTime: dry ? dry.on : CFG.sessionMin }, why).then(ok => { startsInFlight--;
+function sendStart(why, gen) { const sentAt = now();
+  return sendCmd({ active: 1, targetTemp: S.target, onTime: dry ? dry.on : CFG.sessionMin }, why).then(ok => {
     if (!ok && !(pending.active && pending.active.want && gen === startGen)) lateStartRiskUntil = now() + 90000;                                      // we don't know if that start got through: watch for it landing late
     else if (sentAt < cancelStartsBefore && gen === startGen && !(pending.active && pending.active.want) && !S.active) { log("a start landed after it was cancelled: stopping again"); forceStop("cancel late start", true); }
     return ok; }); }
@@ -627,7 +666,7 @@ function checkPending() { const t = now(), a = pending.active, l = pending.light
       failStart("The sauna didn't start", S.door ? "The sauna door is open. Close it and try again." : "1. Close the sauna door fully.  2. On the wall controller, press and hold the heater button for 3 seconds, until the display shows “rc on”.  3. Come back and hold power here again."); forceStop("withdraw unconfirmed start"); return; }
     else if (t > a.resendAt && a.tries < 2 && !S.door && S.online && S.deviceOk) { a.tries++; a.resendAt = t + CFG.startResendMs; sendStart("start retry", startGen); } }
   if (a && !a.want) { if (S.rep.active === false && newer(a)) { delete pending.active; S.phase = "idle"; hold.active = 0; S.active = false; log("stop confirmed"); if (dry && dry.stage === "stopping") { dry.stage = "prep"; dry.until = now() + 15000; sendCmd({ onTime: dry.on, targetTemp: dry.t }, "dry-out settings"); goFast(); } }
-    else if (t > a.until) { if (grace(a)) return; delete pending.active; S.phase = "idle"; hold.active = 0; S.active = S.rep.active !== false; log("stop NOT confirmed"); dry = null; if (!a.auto || S.rep.active === true) notify("The sauna may still be on", "It didn't confirm the stop. Turn it off at the wall panel.", 30000); }
+    else if (t > a.until) { if (grace(a)) return; delete pending.active; S.phase = "idle"; hold.active = 0; S.active = S.rep.active !== false; log("stop NOT confirmed"); dry = null; if (!a.auto || S.rep.active === true) notify("The sauna may still be on", "It didn't confirm the stop. Turn it off at the wall panel.", 30000, "maybeOn"); }
     else if (t > a.resendAt && a.tries < 4) { a.tries++; a.resendAt = t + 8000; hold.active = t + CFG.holdMs; sendCmd({ active: 0 }, "stop retry"); } }
   if (l) { if (S.rep.light === l.want && newer(l)) { delete pending.light; } else if (t > l.until && !grace(l)) { delete pending.light; hold.light = 0; if (S.rep.light !== null) S.light = S.rep.light; notify("The light didn't change", "The sauna didn't confirm it."); } }
   if (g) { if (S.rep.target === g.want && newer(g)) { delete pending.target; } else if (t > g.until && !grace(g)) { delete pending.target; if (tgtBase === null) { hold.target = 0; if (S.rep.target !== null) S.target = S.rep.target; } notify("Temperature not changed", "The sauna kept its old setting."); } } }
@@ -696,8 +735,8 @@ function sessionMinutes() {
 function eta() { if (!S.active || S.temp == null || S.temp >= S.target - 1.5) return null; const lr = liveRate(), learned = Object.keys(store.get("climb", {})).length > 0;
   let m = learned ? minutesToReady(S.temp, S.target, lr) : null; if (m === null) m = sessionMinutes(); if (m === null) m = minutesToReady(S.temp, S.target, lr); const g = store.get("guess", null); return m === null ? null : clamp(Math.round(m * fixFor(g ? g.cold : S.temp < CFG.coldC)), 1, 180); }
 function isReady() { return S.active && S.temp != null && (S.temp >= S.target - 1.5 || S.atTemp); }
-let lastTgtShown = null, noticeTimer = 0;
-function notify(title, body, ms) { $("noticeT").textContent = title; $("noticeB").textContent = body || ""; $("notice").classList.add("show"); clearTimeout(noticeTimer); noticeTimer = ms >= 30000 ? 0 : setTimeout(() => $("notice").classList.remove("show"), ms || 9000); wake(); }
+let lastTgtShown = null, noticeTimer = 0, noticeId = "";
+function notify(title, body, ms, id) { noticeId = id || ""; $("noticeT").textContent = title; $("noticeB").textContent = body || ""; $("notice").classList.add("show"); clearTimeout(noticeTimer); noticeTimer = ms >= 30000 ? 0 : setTimeout(() => $("notice").classList.remove("show"), ms || 9000); wake(); }
 $("notice").addEventListener("click", () => $("notice").classList.remove("show"));
 let viewErrAt = 0; function viewErr(e) { if (now() - viewErrAt > 10000) { viewErrAt = now(); log("view error: " + ((e && e.message) || e)); } }
 function render() { try { renderView(); } catch (e) { viewErr(e); } }
@@ -776,7 +815,7 @@ tap($("musicBtn"), () => { log("open music"); fullyCall("startApplication", CFG.
 /* settings: press and hold the sauna name for 2 seconds */
 let setT = 0, outArmed = 0;
 function openSettings() { document.body.classList.add("modal"); clearTimeout(setT); setT = setTimeout(closeSettings, 60000); outArmed = 0; $("setOut").firstElementChild.textContent = "Sign out";
-  $("setUnitV").textContent = useF ? "°F" : "°C"; $("setVer").textContent = "v" + VERSION; $("setAcct").textContent = (api && api.account && api.account()) || ""; $("setBright").classList.toggle("hidden", !fullyApi()); if (fullyApi()) { const gb = fullyCall("getScreenBrightness"); $("setBrightR").value = userBright() || (typeof gb === "number" && gb > 16 ? Math.round(gb) : 150); } $("diag").classList.add("hidden"); $("settings").classList.remove("hidden"); clearTimeout(ambT); clearTimeout(slpT); }
+  $("setUnitV").textContent = useF ? "°F" : "°C"; $("setVer").textContent = "v" + VERSION; $("setWidget").classList.toggle("hidden", !!fullyApi()); $("setAcct").textContent = (api && api.account && api.account()) || ""; $("setBright").classList.toggle("hidden", !fullyApi()); if (fullyApi()) { const gb = fullyCall("getScreenBrightness"); $("setBrightR").value = userBright() || (typeof gb === "number" && gb > 16 ? Math.round(gb) : 150); } $("diag").classList.add("hidden"); $("settings").classList.remove("hidden"); clearTimeout(ambT); clearTimeout(slpT); }
 function closeSettings() { clearTimeout(setT); $("settings").classList.add("hidden"); if ($("login").classList.contains("hidden")) document.body.classList.remove("modal"); wake(); }
 $("setBrightR").addEventListener("input", ev => { const v = clamp(Math.round(+ev.target.value) || 150, 10, 255); store.set("ubright", v); fullyCall("setScreenBrightness", v); clearTimeout(setT); setT = setTimeout(closeSettings, 60000); });
 tap($("setClose"), closeSettings); tap($("setUnit"), () => { useF = !useF; store.set("unit", useF ? "F" : "C"); lastTgtShown = null; $("setUnitV").textContent = useF ? "°F" : "°C"; render(); });
@@ -985,7 +1024,7 @@ let dryS = 0, onLin = 0, heroKey = "", onS = 0, heatS = 0, last = performance.no
 function frame(t) { requestAnimationFrame(frame); try { frameView(t); } catch (e) { viewErr(e); } }
 function frameView(t) { const b = document.body.classList; if (document.hidden || b.contains("asleep")) { last = t; T0 = t; flowT = 0; return; }
   frameNo++; const calm = b.contains("ambient") || (b.contains("off") && now() - lastTouch > 60000); if (calm && frameNo % 2) return;                     // 30 fps is plenty when nothing is happening; halves heat and power
-  const dt = Math.min(.1, (t - last) / 1000); last = t; const amb = b.contains("ambient");
+  const dt = Math.min(.1, (t - last) / 1000); last = t;
   const k = 1 - Math.exp(-dt * 2.2); cyN += (orbCy - cyN) * k; rN += (orbR - rN) * k;
   const showOn = S.active || S.phase === "starting" || !!dry; onLin = clamp(onLin + (showOn ? 1 : -1) * dt / 1.6, 0, 1); onS = onLin < .5 ? 4 * onLin * onLin * onLin : 1 - Math.pow(-2 * onLin + 2, 3) / 2;   /* ease-in-out, 1.6 s */ const rdy = isReady(), prog = S.temp == null ? 0 : (S.active && S.target > 25) ? (rdy ? 1 : clamp((S.temp - ROOM) / (S.target - ROOM), 0, 1) * .9) : frac(S.temp); heatS += (prog - heatS) * (1 - Math.exp(-dt * 2)); /* while running, colour means progress toward the target, so Ready always looks ready */
   pulse *= Math.exp(-dt * 1.7); phase += dt * (.31 + .5 * onS);   // ~40% livelier than 1.3.1 if (phase > 3600) phase -= 3600;
@@ -997,12 +1036,10 @@ function frameView(t) { const b = document.body.classList; if (document.hidden |
       const [px, py] = pol(kA, 222), tp = $("tPill"); tp.style.left = px / 4 + "%"; tp.style.top = py / 4 + "%"; tp.classList.toggle("show", bumpA > .3); tp.textContent = dispT(S.target) + "°"; } }
   const R = rN * W, box = R * 400 / 160; const hk = box.toFixed(1) + "|" + (cyN * H).toFixed(1) + "|" + W; if (hk !== heroKey) { heroKey = hk; hero.style.width = hero.style.height = box + "px"; hero.style.left = (W - box) / 2 + "px"; hero.style.top = (cyN * H - box / 2) + "px"; }
   { const w = onS * (.3 + .7 * heatS), G = [[0, 61, 131, 255], [.3, 255, 92, 26], [.6, 255, 100, 30], [1, 255, 118, 40]]; let i = 0; while (i < 2 && w > G[i + 1][0]) i++; const f = clamp((w - G[i][0]) / (G[i + 1][0] - G[i][0]), 0, 1), ch = j => Math.round(G[i][j] + (G[i + 1][j] - G[i][j]) * f); document.documentElement.style.setProperty("--glow", `rgb(${ch(1)},${ch(2)},${ch(3)})`); }
-  if (glOk) { const t1 = performance.now(), sx = cv.width / W; gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uC, cv.width / 2, cv.height - cyN * H * sx); gl.uniform1f(U.uR, R * sx);
+  if (glOk) { const sx = cv.width / W; gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(U.uRes, cv.width, cv.height); gl.uniform2f(U.uC, cv.width / 2, cv.height - cyN * H * sx); gl.uniform1f(U.uR, R * sx);
     gl.uniform1f(U.uT, ((t - T0) / 1000) % 86400); gl.uniform1f(U.uPh, phase); gl.uniform1f(U.uHeat, onS * (.3 + .7 * heatS)); gl.uniform1f(U.uOn, onS); dryS = clamp(dryS + ((isDrying() || dry) ? 1 : -1) * dt / 1.2, 0, 1); gl.uniform1f(U.uDry, dryS * dryS * (3 - 2 * dryS)); gl.uniform1f(U.uPulse, pulse); gl.uniform1f(U.uAdj, bumpA); gl.uniform1f(U.uKnob, kA * Math.PI / 180); flowT = (flowT + dt * (.1955 + .0425 * heatS)) % 64;   /* 1.5.4: 15% slower. Flow cycles per second (one cycle ~4-5 s); wraps on a whole number so the loop is seamless */ gl.uniform1f(U.uFlow, flowT); trailA = showOn ? trailA + (kA - trailA) * (1 - Math.exp(-dt * 16)) : kA; gl.uniform1f(U.uTrail, trailA * Math.PI / 180); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    /* adaptive quality: if frames are slow, render the background at a lower resolution; creep back up when there is headroom */
-    quality.acc += dt * 1000 / (calm ? 2 : 1); if (++quality.n >= 60) { quality.avg = quality.acc / quality.n; quality.n = 0; quality.acc = 0; const since = t1 - quality.lastChange;
-      if (false /* auto quality off: full resolution until real use shows a problem */ && quality.avg > 24 && quality.scale > .3 && since > 4000) { quality.scale = Math.max(.3, quality.scale - .08); quality.lastChange = t1; layout(); log("gpu: lowered detail to " + quality.scale.toFixed(2)); }
-      else if (false) { quality.scale = Math.min(CFG.renderScale, quality.scale + .04); quality.lastChange = t1; layout(); } } } }
+    /* frame time, averaged over 60 frames: shown in Diagnostics and sent with the daily heartbeat */
+    quality.acc += dt * 1000 / (calm ? 2 : 1); if (++quality.n >= 60) { quality.avg = quality.acc / quality.n; quality.n = 0; quality.acc = 0; } } }
 
 setInterval(() => { if (S.signedIn && (pending.active || pending.light || pending.target)) { checkPending(); render(); } }, 1000);   // verification deadlines fire even if the network is dead
 
