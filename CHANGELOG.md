@@ -9,7 +9,7 @@ Nothing that is sent to the heater changed: max temp, target, session time and d
   The phone layout only switches on below 600 px wide; the widget-key button is hidden on the wall tablet.
 - Session log. The wall tablet sends a sample a minute while the sauna runs, every command, a summary when a session ends,
   glitches, and a daily heartbeat to a private Google Sheet (`tools/sheet-logger.gs`). Records wait on the tablet when the
-  Wi-Fi is down and only leave the queue once the sheet confirms them. Off until `CFG.logUrl` is set. Demo and phones never log.
+  Wi-Fi is down and only leave the queue once the sheet confirms them. Sends to the "Goose Sauna Log" sheet (`CFG.logUrl`). Demo and phones never log.
 - Heater log fixed. It stored a line on every 10-second poll and rewrote the whole log (up to 2,000 lines) each time,
   which wears the tablet and can fill its storage so settings stop saving. It now keeps a line only when something real changes
   (or every 5 min) and saves once a minute. 5 quiet minutes went from 30 lines to 1.
