@@ -459,7 +459,7 @@ const CFG = {
   deviceStaleMs: 45 * 60000,          // no word from the sauna for this long = treat it as offline
   musicPackage: "com.spotify.music",
   renderScale: 1, base: "https://prod.myharvia-cloud.net",
-  logUrl: "",                         // session logger endpoint (Google Apps Script web app). Empty = logging off
+  logUrl: "https://script.google.com/macros/s/AKfycby0B6J1GzeN0zxgaHWRIUwrFHM_lv1Rw3HGwf2tkCcPiVqC3kQzzuPJq5d_ca2WUoti/exec",  // session logger endpoint (Google Apps Script web app). Empty = logging off
   logEveryMs: 60000,                  // one temperature sample a minute while the sauna runs
 };
 const qs = new URLSearchParams(location.search), REAL_KIOSK = (() => { try { return typeof window.fully !== "undefined" && Object.keys(localStorage).some(k => k.indexOf("CognitoIdentityServiceProvider") === 0); } catch (e) { return false; } })(), DEMO_URL = qs.has("demo") && !REAL_KIOSK, MOCK_URL = qs.has("mock") && !REAL_KIOSK;
