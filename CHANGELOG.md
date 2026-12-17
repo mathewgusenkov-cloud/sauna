@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.6.0 (not live yet)
+## 1.6.1
+
+- Fix: after a dry-out started from a phone (or any panel other than the one that later saw it finish), the wall tablet
+  put the target back to an old saved value (174F) instead of the session's real one (216F). Every panel now remembers
+  the target of the session that is running, so whichever panel finishes the dry-out restores the right number.
+  Nothing else sent to the heater changed: max temp, session time and dry-out settings are the same.
+
+## 1.6.0
 
 The wall tablet and phones now run one file, the panel keeps a record of every session, and a few rough edges are gone.
 Nothing that is sent to the heater changed: max temp, target, session time and dry-out are the same as 1.5.4.

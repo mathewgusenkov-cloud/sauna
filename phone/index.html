@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.6.0
+  SAUNA PANEL  ·  build 1.6.1
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -434,7 +434,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -595,6 +595,7 @@ function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wa
   if (isDrying() && S.phase === "idle" && wall() >= dryEnd()) { log("dry-out done"); stop(); }
   if (!isDrying() && !dry && store.get("dryStart", 0)) store.set("dryStart", 0);
   if (dry && dry.stage === "prep" && !S.active && S.phase === "idle" && (now() > dry.until || (S.onTime === dry.on && now() > dry.until - 12000))) { dry.stage = "starting"; relaunch(); }   // the heater has the 60 min setting before it starts
+  if (S.active && !dry && !isDrying() && S.rep.target != null && S.rep.target !== CFG.dryC && store.get("preDry", null) !== S.rep.target) store.set("preDry", S.rep.target);   // every panel remembers the running session's target, so a dry-out started on another panel still restores it
   if (!S.active && !dry && S.phase === "idle" && S.onTime === CFG.dryOnTime && now() - onTimeFixAt > 60000) {   // after a dry-out: next session 4 hr again, target back to what it was
     onTimeFixAt = now(); const p = { onTime: CFG.sessionMin }, was = store.get("preDry", null); if (was && S.target === CFG.dryC) { p.targetTemp = was; S.target = was; hold.target = now() + CFG.holdMs; } sendCmd(p, "after dry-out"); }
   if (!S.active && !dry && S.temp != null && S.temp < 35) store.set("roomSeen", { c: S.temp, t: wall() });   // the room just before a session, for panels that miss the start
