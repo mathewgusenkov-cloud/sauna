@@ -1,0 +1,24 @@
+# Changelog
+
+## 1.6.0 (not live yet)
+
+The wall tablet and phones now run one file, the panel keeps a record of every session, and a few rough edges are gone.
+Nothing that is sent to the heater changed: max temp, target, session time and dry-out are the same as 1.5.4.
+
+- One file for tablet and phone. `/` and `/phone/` are the same file again, so a fix can't land on one and miss the other.
+  The phone layout only switches on below 600 px wide; the widget-key button is hidden on the wall tablet.
+- Session log. The wall tablet sends a sample a minute while the sauna runs, every command, a summary when a session ends,
+  glitches, and a daily heartbeat to a private Google Sheet (`tools/sheet-logger.gs`). Records wait on the tablet when the
+  Wi-Fi is down and only leave the queue once the sheet confirms them. Sends to the "Goose Sauna Log" sheet (`CFG.logUrl`). Demo and phones never log.
+- Heater log fixed. It stored a line on every 10-second poll and rewrote the whole log (up to 2,000 lines) each time,
+  which wears the tablet and can fill its storage so settings stop saving. It now keeps a line only when something real changes
+  (or every 5 min) and saves once a minute. 5 quiet minutes went from 30 lines to 1.
+- "The sauna may still be on" no longer stays up after the sauna reports off. It switches to "The sauna is off".
+- A full storage is no longer silent: it shows in the panel's log and in the session log.
+- Removed: two switched-off quality branches, an unused light command, unused settings and counters, test.html.
+- Added tests (`node tests/check.mjs`): the two files match, the code parses, heater limits unchanged, and
+  simulated sessions for the logger, heater log, notice and sheet receiver.
+
+## 1.5.4
+
+Live before this change.

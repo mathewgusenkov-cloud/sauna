@@ -1,0 +1,45 @@
+(async () => {
+const ok = (c, m) => { if (!c) { console.log("FAIL " + m); globalThis.__fail = 1; } else console.log("ok   " + m); };
+CFG.logUrl = "https://script.google.com/macros/s/TEST/exec"; logOn = null; api = { deviceId: "dev1" };
+
+const tick = () => { logTick(0); };
+// idle: nothing logged
+S.rep.active = false; S.temp = 20; tick();
+ok(logOn === true, "logs on the wall tablet with a URL set");
+ok(LOGQ.filter(r => r.k !== "hb").length === 0, "nothing logged while the sauna is off");
+// start, then 30 minutes of 10 s polls climbing 20 -> 90 C
+S.rep.active = true; S.active = true; S.target = 90; S.rep.target = 90; S.heatOn = true; S.remaining = 240;
+for (let i = 0; i <= 180; i++) { S.temp = Math.min(90, 20 + i * 0.5); tick(); __T += 10000; }
+const starts = LOGQ.filter(r => r.k === "start"), samples = LOGQ.filter(r => r.k === "s");
+ok(starts.length === 1, "one start record");
+ok(samples.length >= 29 && samples.length <= 31, "about one sample a minute (" + samples.length + ")");
+ok(samples.every(r => r.id === starts[0].id && typeof r.c === "number" && r.tgt === 90), "samples carry session id, temp and target");
+// stop
+S.rep.active = false; S.active = false; tick();
+const end = LOGQ.find(r => r.k === "end");
+ok(end && end.min === 30 && end.peak === 90 && end.tgt === 90 && end.startC === 20, "end summary: " + JSON.stringify(end));
+ok(end.why === "panel", "end reason recorded"); ok(end.readyMin === 23 && end.eta0 != null && end.eta0Min <= 3, "ready time and first estimate recorded");
+ok(sess === null && JSON.parse(__ls.get("sauna.sess")) === null, "session cleared");
+// a reload mid-session keeps the session going
+S.rep.active = true; S.temp = 40; tick(); const id2 = sess.id; __T += 61000; tick();
+ok(JSON.parse(__ls.get("sauna.sess")).id === id2, "running session saved so a reload continues it");
+S.rep.active = false; S.active = false; tick();
+// sending: batches leave the queue only when the sheet says ok
+await new Promise(r => setTimeout ? r() : r()); await logFlush(); await new Promise(r => r());
+for (let i = 0; i < 5 && LOGQ.length; i++) { logSending = false; logWaitUntil = 0; await logFlush(); }
+ok(__sent.length > 0 && __sent[0].body.dev === "dev1" && __sent[0].body.ver === VERSION && __sent[0].body.recs.length <= 200, "batch posted with device, version, <=200 records");
+ok(LOGQ.length === 0, "queue empties after the sheet confirms");
+// a failed send keeps the records
+LOGQ.push({ t: 1, k: "s" }); const saved = fetch; fetch = async () => ({ ok: false, status: 500, json: async () => null }); logSending = false; logWaitUntil = 0; await logFlush();
+ok(LOGQ.length === 1 && logWaitUntil > now(), "failed send keeps records and backs off"); fetch = saved;
+// glitches
+log("stop NOT confirmed"); log("start confirmed");
+ok(LOGQ.filter(r => r.k === "err").length === 1, "a glitch line is sent, a normal line is not");
+// commands
+const before = LOGQ.length; logRec("cmd", { p: { active: 1 }, why: "t", ok: 1 }); ok(LOGQ.length === before + 1, "commands queue");
+// demo never logs
+api = new MockHarvia(true); const n = LOGQ.length; S.rep.active = true; tick(); __T += 61000; tick(); ok(LOGQ.length === n, "demo mode never logs");
+// the heater limits are untouched
+ok(CFG.maxC === 105 && CFG.dryC === 82 && CFG.dryMin === 50 && CFG.sessionMin === 240, "heater limits unchanged");
+console.log(globalThis.__fail ? "SOME FAILED" : "ALL PASSED");
+})().catch(e => console.log("TEST CRASH", e.stack));
