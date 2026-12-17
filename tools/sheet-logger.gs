@@ -37,7 +37,11 @@ function doPost(e) {
         r.readyMin != null && r.eta0 != null && r.eta0Min != null ? r.readyMin - r.eta0Min - r.eta0 : "", String(r.why || ""), ver]);
       else rows.Events.push([when(r.t), r.k, r.id ? when(r.id) : "", JSON.stringify(strip(r)).slice(0, 2000), ver]);
     }
-    for (const name in rows) if (rows[name].length) { const sh = tab(ss, name); sh.getRange(sh.getLastRow() + 1, 1, rows[name].length, TABS[name].length).setValues(rows[name]); }
+    for (const name in rows) if (rows[name].length) {
+      const sh = tab(ss, name), at = sh.getLastRow() + 1, need = at + rows[name].length - 1;
+      if (need > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), need - sh.getMaxRows() + 1000);   // a new tab has 1000 rows; writing past the end throws
+      sh.getRange(at, 1, rows[name].length, TABS[name].length).setValues(rows[name]);
+    }
     props.setProperties({ LAST_N: String(lastN), LAST_T: String(lastT) });
     return reply({ ok: true, n: body.recs.length });
   } finally { lock.releaseLock(); }

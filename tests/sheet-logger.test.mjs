@@ -2,7 +2,10 @@
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const sheets = {}, props = {};
-const mkSheet = name => { const rows = []; return { rows, getRange: (r, c, n, w) => ({ setValues: v => { if (r === 1) rows.header = v[0]; else rows.push(...v); return { setFontWeight() {} }; }, setFontWeight() {} }), getLastRow: () => rows.length + 1, setFrozenRows() {} }; };
+const mkSheet = name => { const rows = []; let max = 1000;   // like Google Sheets: a new tab has 1000 rows and a range past the end throws
+  return { rows, getMaxRows: () => max, insertRowsAfter: (after, k) => { max += k; },
+    getRange: (r, c, n, w) => { if (r + (n || 1) - 1 > max) throw new Error("Those rows are out of bounds."); return { setValues: v => { if (r === 1) rows.header = v[0]; else rows.push(...v); return { setFontWeight() {} }; }, setFontWeight() {} }; },
+    getLastRow: () => rows.length + 1, setFrozenRows() {} }; };
 const ctx = { JSON, Math, Date, String, Number, Object, Array,
   ContentService: { createTextOutput: t => ({ t, setMimeType() { return JSON.parse(t); } }), MimeType: { JSON: 1 } },
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -22,4 +25,7 @@ ok(sheets.Samples.rows.length === 1 && sheets.Sessions.rows.length === 1, "a re-
 ok(post({ v: 1, dev: "other", ver: "1.6.0", recs: [{ n: 9, t: T + 9e6, k: "s", c: 1 }] }).ok === false, "another device is refused");
 ok(post({ v: 1, dev: "tab1", ver: "1.6.0", recs: [{ n: 1, t: T + 9e6, k: "hb" }] }).ok === true && sheets.Events.rows.length === 2, "a reset tablet (numbers restart, newer times) is still written");
 ok(post({ v: 1, dev: "tab1", recs: new Array(501).fill({}) }).ok === false && post("junk").ok === false, "oversized or bad batches refused");
+{ let n = 100, t = T + 1e7, okAll = true;   // about 17 hours of sauna use: the Samples tab grows past its first 1000 rows
+  for (let b = 0; b < 6; b++) { const recs = []; for (let i = 0; i < 200; i++) recs.push({ n: ++n, t: (t += 60000), k: "s", id: T + 1e7, c: 80, tgt: 90 }); okAll = post({ v: 1, dev: "tab1", ver: "1.6.0", recs }).ok === true && okAll; }
+  ok(okAll && sheets.Samples.rows.length === 1201, "the Samples tab grows past 1000 rows without an error"); }
 console.log(bad ? "SOME FAILED" : "ALL PASSED"); process.exit(bad ? 1 : 0);
