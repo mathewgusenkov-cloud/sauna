@@ -20,6 +20,12 @@ const end = LOGQ.find(r => r.k === "end");
 ok(end && end.min === 30 && end.peak === 90 && end.tgt === 90 && end.startC === 20, "end summary: " + JSON.stringify(end));
 ok(end.why === "panel", "end reason recorded"); ok(end.readyMin === 23 && end.eta0 != null && end.eta0Min <= 3, "ready time and first estimate recorded");
 ok(sess === null && JSON.parse(__ls.get("sauna.sess")) === null, "session cleared");
+// target raised mid-session: the summary logs the target it ran at (Dec 18 logged 174 with a 199 peak)
+S.rep.active = true; S.active = true; S.rep.target = 79; S.target = 79; S.temp = 30; tick(); __T += 61000;
+S.rep.target = 102; S.target = 102; for (let i = 0; i < 5; i++) { S.temp += 5; tick(); __T += 61000; }
+S.rep.active = false; S.active = false; tick();
+const end2 = LOGQ.filter(r => r.k === "end").pop();
+ok(end2 && end2.tgt === 102, "end summary keeps the raised target (102), not the start one (79): " + (end2 && end2.tgt));
 // a reload mid-session keeps the session going
 S.rep.active = true; S.temp = 40; tick(); const id2 = sess.id; __T += 61000; tick();
 ok(JSON.parse(__ls.get("sauna.sess")).id === id2, "running session saved so a reload continues it");
