@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2
+
+- Fix: the session log's "Target" column showed the target the session started with, so a session that started at
+  174F and was raised to 216F logged 174 with a 199 peak. It now logs the target the session was running at when it ended.
+  Log only; nothing sent to the heater changed.
+
 ## 1.6.1
 
 - Fix: after a dry-out started from a phone (or any panel other than the one that later saw it finish), the wall tablet
