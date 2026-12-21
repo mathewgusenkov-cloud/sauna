@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.7.2
+  SAUNA PANEL  ·  build 1.8.0
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -232,7 +232,7 @@ body.off header .name { font-weight: 500 !important; color: #fff !important; }
 /* === v23 END === */
 /* === 1.7.0 START === off: Hold to start sits a little lower, the "ready at if started now" line under it, same caption style === */
 body.off #slide.glass:not(.on):not(.busy) #hint { top: calc(100% + var(--s)*3.25) !important; }
-#slide #pre { position: absolute; top: calc(100% + var(--s)*6.5); left: -120%; right: -120%; text-align: center; white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.75); font-weight: 400; color: rgba(255,255,255,.78); }
+#slide #pre { position: absolute; top: calc(100% + var(--s)*6); left: -120%; right: -120%; text-align: center; white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.5); font-weight: 400; color: rgba(255,255,255,.78); }
 #slide #pre b { font-weight: 400; color: #ffcfa8; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 body:not(.off) #slide #pre, body.modal #slide #pre { display: none; }
 /* === 1.7.0 END === */
@@ -328,7 +328,7 @@ body #slide.glass.on { left: calc(var(--s)*44.825) !important; }
   <div id="notice" role="status"><b id="noticeT"></b><span id="noticeB"></span><button id="noticeX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
 
   
-    <div id="slide" class="enter glass glass--soft" style="--i:3"><span id="hint">&nbsp;</span><span id="pre" class="hidden">Start now, ready at <b id="preV"></b></span><button id="power" class="glass" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
+    <div id="slide" class="enter glass glass--soft" style="--i:3"><span id="hint">&nbsp;</span><span id="pre" class="hidden">Ready at <b id="preV"></b></span><button id="power" class="glass" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
 
   <div id="sleep"></div>
 
@@ -433,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.7.2";
+const VERSION = "1.8.0";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -452,10 +452,8 @@ const CFG = {
   sessionMin: 240,                    // every start asks for a 4 hr session (Xenio applies onTime at the next start, not mid-session)
   dryC: 82, dryMin: 50, dryOnTime: 60, dryFromC: 49,   /* dry-out: Turn off after a session that reached 120°F (49°C) holds 180°F (82°C) for 50 min.
                                                        The heater only takes whole hours, so it restarts with onTime 60 as a backstop and the panel stops it at 50 */
-  coldC: 40,                          // a session that starts below 104°F is a cold start (walls and rocks at room temperature)
-  roomC: 21, heatEqC: 130, heatK: .012,             /* ready time on a panel that missed the start: assume a 70°F room, and a room that would level off near 266°F
-                                         if the thermostat never cut in. heatEqC is the calibration knob: raise it if early guesses run late.
-                                         heatK (per min) is the starting guess for how fast the room closes in on heatEqC; learned steps replace it */
+  heatRateF: 1.8, heatLagMin: 5,     /* ready time: heatLagMin after a start the room climbs about heatRateF °F a minute until it's ready.
+                                         Fitted from the Goose Sauna Log (Dec 18-20: 1.7-2.0 °F/min, 4-6 min before it moves); the nightly check refits both */
   deviceStaleMs: 45 * 60000,          // no word from the sauna for this long = treat it as offline
   musicPackage: "com.spotify.music",
   renderScale: 1, base: "https://prod.myharvia-cloud.net",
@@ -560,7 +558,7 @@ const S = { name: String(store.get("name", "Sauna") || "Sauna").slice(0, 40), ac
             rep: { active: null, light: null, target: null }, repFrom: 0, online: true, deviceOk: true, signedIn: false, lastOk: 0, phase: "idle" /* idle | starting | stopping */, endedAt: 0, endWhy: "", failNote: "", dataAt: 0, lastRem: 0, startedAt: 0, onTime: null };
 let authFails = 0, cancelHold = () => {}, cancelDrag = () => {}, rawDiag = "";
 let lastPollAt = 0, cancelStartsBefore = 0, startGen = 0, lateStartRiskUntil = 0;
-let api = null, useF = store.get("unit", "F") === "F", pulse = 0, fastUntil = 0, polling = false, pollTimer = 0, failCount = 0, hist = [], wasReady = false, lastTouch = now(), bootAt = now();
+let api = null, useF = store.get("unit", "F") === "F", pulse = 0, fastUntil = 0, polling = false, pollTimer = 0, failCount = 0, wasReady = false, lastTouch = now(), bootAt = now();
 let dry = null, onTimeFixAt = 0;   // dry: the switch-over into a dry-out { t: target °C, on: onTime min, stage: "stopping" | "starting" }
 const isDrying = () => S.active && S.target === CFG.dryC && S.onTime === CFG.dryOnTime;   // works for a dry-out started from any panel
 const hold = {}, pending = {};   // hold[field] = our value wins until this time; pending[field] = { want, until, tries }
@@ -588,8 +586,8 @@ function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wa
   const tRaw = d.temperature, t = Number(tRaw); if (tRaw != null && tRaw !== "" && isFinite(t) && t > -30 && t < 160) S.temp = t;
   const rRaw = d.remainingTime, rm = Number(rRaw); if (rRaw != null && rRaw !== "" && isFinite(rm)) S.remaining = Math.max(0, rm); S.heatOn = !!d.heatOn; if (S.active && S.remaining > 0) S.lastRem = S.remaining;
   S.dataAt = Math.max(st.timestamp || 0, tl.timestamp || 0); S.deviceOk = !S.dataAt || wall() - S.dataAt < CFG.deviceStaleMs;
-  if (wasActive && !S.active && S.phase === "idle") { S.endedAt = now(); S.endWhy = S.door ? "door" : S.lastRem <= 3 ? "timer" : "elsewhere"; hist = []; log("session ended (" + S.endWhy + ")"); }
-  if (!wasActive && S.active) { const g = store.get("guess", null); if (!g || g.done || wall() - (g.made || 0) > 8 * 3600000) store.set("guess", { cold: S.temp != null && S.temp < CFG.coldC, startC: S.temp, made: wall(), at: 0 }); hist = []; S.endedAt = 0; S.failNote = ""; S.lastRem = S.remaining || 60; if (!S.startedAt || now() - S.startedAt > 120000) S.startedAt = now(); }
+  if (wasActive && !S.active && S.phase === "idle") { S.endedAt = now(); S.endWhy = S.door ? "door" : S.lastRem <= 3 ? "timer" : "elsewhere"; log("session ended (" + S.endWhy + ")"); }
+  if (!wasActive && S.active) { S.endedAt = 0; S.failNote = ""; S.lastRem = S.remaining || 60; if (!S.startedAt || now() - S.startedAt > 120000) S.startedAt = now(); }
   if (S.rep.active === true && now() < lateStartRiskUntil && !pending.active) { lateStartRiskUntil = 0; log("a start we had given up on arrived late: stopping again"); forceStop("re-stop", true); notify("The sauna turned on late", "An earlier start command arrived late, after you were told it failed. It has been told to stop. Hold power if you do want it on.", 30000); goFast(); }
   if (S.active && document.body.classList.contains("asleep")) wake();                                  // started from the phone or the wall: show it
   if (isDrying() && S.phase === "idle" && wall() >= dryEnd()) { log("dry-out done"); stop(); }
@@ -598,7 +596,6 @@ function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wa
   if (S.active && !dry && !isDrying() && S.rep.target != null && S.rep.target !== CFG.dryC && store.get("preDry", null) !== S.rep.target) store.set("preDry", S.rep.target);   // every panel remembers the running session's target, so a dry-out started on another panel still restores it
   if (!S.active && !dry && S.phase === "idle" && S.onTime === CFG.dryOnTime && now() - onTimeFixAt > 60000) {   // after a dry-out: next session 4 hr again, target back to what it was
     onTimeFixAt = now(); const p = { onTime: CFG.sessionMin }, was = store.get("preDry", null); if (was && S.target === CFG.dryC) { p.targetTemp = was; S.target = was; hold.target = now() + CFG.holdMs; } sendCmd(p, "after dry-out"); }
-  if (!S.active && !dry && S.temp != null && S.temp < 35) store.set("roomSeen", { c: S.temp, t: wall() });   // the room just before a session, for panels that miss the start
   store.set("target", S.target); logTick(r.statusCodes); }
 
 /* =====================================================  SESSION LOGGER  =====================================================
@@ -620,7 +617,7 @@ function logTick(status) {
     logRec("s", { id: sess.id, c: S.temp, tgt: S.rep.target, heat: S.heatOn ? 1 : 0, rdy: isReady() ? 1 : 0, eta: eta(), rem: S.remaining, st: status, dry: isDrying() ? 1 : 0 }); }
   if (sess && S.rep.active === false) { const s = sess, m = x => x ? Math.round((x - s.start) / 60000) : null; sess = null; store.set("sess", null);
     logRec("end", { id: s.id, min: m(t), startC: s.startC, tgt: s.tgt, peak: s.peak, peakMin: m(s.peakAt), readyMin: m(s.readyAt), eta0: s.eta0, eta0Min: m(s.eta0At), why: S.endedAt && now() - S.endedAt < 60000 ? S.endWhy : "panel" }); }
-  if (t - store.get("hbAt", 0) > 864e5) { store.set("hbAt", t); logRec("hb", { ver: VERSION, q: LOGQ.length, trace: TRACE.length, frameMs: Math.round(quality.avg), w: Math.round(W), h: Math.round(H), ready: readyDiag() }); }
+  if (t - store.get("hbAt", 0) > 864e5) { store.set("hbAt", t); logRec("hb", { ver: VERSION, q: LOGQ.length, trace: TRACE.length, frameMs: Math.round(quality.avg), w: Math.round(W), h: Math.round(H), ready: CFG.heatRateF + " F/min after " + CFG.heatLagMin + " min" }); }
   logFlush(); }
 async function logFlush() { if (!logOn || logSending || !LOGQ.length || now() < logWaitUntil) return; logSending = true; const batch = LOGQ.slice(0, 200);
   try { const res = await withTimeout(fetch(CFG.logUrl, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ v: 1, dev: api.deviceId || "", ver: VERSION, recs: batch }) }), CFG.fetchTimeoutMs, "session log");
@@ -663,7 +660,7 @@ function dryEnd() { let ds = store.get("dryStart", 0);   // when this dry-out be
 function dryLeft() { const ms = isDrying() ? Math.max(0, dryEnd() - wall()) : CFG.dryMin * 60000, s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
 function checkPending() { const t = now(), a = pending.active, l = pending.light, g = pending.target, newer = p => S.repFrom > p.sentAt, grace = p => { if (p.graced || (S.lastOk && t - S.lastOk <= 10000 && newer(p))) return false; p.graced = true; p.until = t + CFG.graceMs; schedulePoll(0); return true; };
-  if (a && a.want) { if (S.rep.active === true && newer(a)) { delete pending.active; S.phase = "idle"; S.active = true; hold.active = 0; pulse = 1; S.lastRem = S.remaining || 60; hist = []; lateStartRiskUntil = 0; log("start confirmed"); if (dry) { S.onTime = dry.on; dry = null; store.set("dryStart", wall()); log("dry-out running"); } }
+  if (a && a.want) { if (S.rep.active === true && newer(a)) { delete pending.active; S.phase = "idle"; S.active = true; hold.active = 0; pulse = 1; S.lastRem = S.remaining || 60; lateStartRiskUntil = 0; log("start confirmed"); if (dry) { S.onTime = dry.on; dry = null; store.set("dryStart", wall()); log("dry-out running"); } }
     else if (t > a.until) { if (grace(a)) return; log("start NOT accepted by the sauna"); lateStartRiskUntil = t + 90000;      /* never leave a start request hanging in the cloud */
       failStart("The sauna didn't start", S.door ? "The sauna door is open. Close it and try again." : "1. Close the sauna door fully.  2. On the wall controller, press and hold the heater button for 3 seconds, until the display shows “rc on”.  3. Come back and hold power here again."); forceStop("withdraw unconfirmed start"); return; }
     else if (t > a.resendAt && a.tries < 2 && !S.door && S.online && S.deviceOk) { a.tries++; a.resendAt = t + CFG.startResendMs; sendStart("start retry", startGen); } }
@@ -682,70 +679,17 @@ const NT = 81; function makeTicks(g, r0, r1, n) { const ns = "http://www.w3.org/
 const TK = makeTicks($("ticks"), 175, 192, NT);
 function lightTicks(arr, f) { const n = Math.round(clamp(f, 0, 1) * (arr.length - 1)); for (let i = 0; i < arr.length; i++) { const on = f > .01 && i <= n; if (arr[i]._on !== on) { arr[i]._on = on; arr[i].classList.toggle("on", on); } } }
 const clockAt = min => new Date(Date.now() + min * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-const readyShown = {};   // a ready time only moves when the estimate moves by 2+ min (or every 10 min), so it doesn't tick back and forth with each reading
-function readyAt(key, min) { const at = wall() + min * 60000, p = readyShown[key]; if (!p || Math.abs(at - p.at) >= 120000 || wall() - p.t > 600000) readyShown[key] = { at, t: wall() };
-  return new Date(readyShown[key].at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+const readyShown = {};   // shown to the nearest 5 min (about how sure it is), and only moved when the estimate drifts 3+ min, so every screen shows the same time and it doesn't flicker
+function readyAt(key, min) { const at = wall() + min * 60000, p = readyShown[key]; if (!p || Math.abs(at - p.at) >= 180000) readyShown[key] = { at, show: Math.round(at / 300000) * 300000 };
+  return new Date(readyShown[key].show).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 const hm = m => Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
-/* Ready-time estimate. It teaches itself from every session this panel sees; nothing to send or upload.
-   The room starts near the same temperature every time, so each whole °C takes about the same time to climb.
-   1. For every °C, a running mean of the minutes it took to reach the next one, from cold starts only
-      (a warm room climbs faster and would skew it).
-   2. Each session makes one guess early on and checks it when the sauna is ready. A running mean of real/guess,
-      kept apart for cold and warm starts, scales every later guess, so a steady error corrects itself.
-   Steps never seen yet fall back to this session's live rate. */
-const LEARN_N = 8;          // the newest session always counts for at least 1/8, so the model follows the seasons
-const MAX_STEP_MIN = 30;    // a slower step means missing data, not heating: don't learn it
-let climb = null;           // this session's last whole-degree crossing: { c, t }; t is null until the first crossing
-const fixFor = cold => ((store.get("fix", {})[cold ? "cold" : "warm"]) || [1])[0];
-function learnClimb() {
-  const g = store.get("guess", null);
-  if (!S.active || S.temp == null || isDrying() || dry || api instanceof MockHarvia) { climb = null; if (!S.active && S.lastOk && g && !g.done) { g.done = true; store.set("guess", g); } return; }
-  if (now() - S.lastOk > 90000) { climb = null; if (g && !g.bad) { g.bad = true; store.set("guess", g); } return; }   // lost the sauna for a while: times across the gap mean nothing
-  if (g && g.at && !g.done && !g.bad && g.tgt != null && S.target < g.tgt - .5) { g.bad = true; store.set("guess", g); }   // target turned down: the guess was for a higher target, so it can't be scored
-  const gT = g && g.tgt != null ? g.tgt : S.target;                              // 1.6.3: a guess is checked at the target it was made for
-  if (g && g.at && !g.done && (S.temp >= gT - 1.5 || (g.bad && S.temp >= S.target - 1.5))) {   // ready: check this session's guess
-    const real = (wall() - g.at) / 60000, ratio = real / g.raw; g.done = true; g.miss = Math.round(real - g.raw * g.fix);
-    if (!g.bad && ratio > .33 && ratio < 3) { const fs = store.get("fix", {}), k = g.cold ? "cold" : "warm", [f, n] = fs[k] || [1, 0], w = Math.min(n + 1, LEARN_N); fs[k] = [f + (ratio - f) / w, w]; store.set("fix", fs); }
-    store.set("guess", g); log("ready in " + Math.round(real) + " min, guessed " + Math.round(g.raw * g.fix)); }
-  if (isReady()) { climb = null; return; }
-  if (g && !g.at && !g.done && !g.bad) { const raw = minutesToReady(S.temp, S.target, null);   // the guess: learned steps only, with real heating still ahead
-    if (raw !== null && raw >= 10) { g.at = wall(); g.raw = raw; g.fix = fixFor(g.cold); g.tgt = S.target; store.set("guess", g); } }
-  const c = Math.floor(S.temp), t = now();
-  if (!climb || c < climb.c) { climb = { c, t: null }; return; }              // start, or a dip: wait for a clean crossing
-  if (c === climb.c) return;
-  const per = (t - climb.t) / 60000 / (c - climb.c);                            // minutes per °C, split over every step crossed
-  if (climb.t !== null && per <= MAX_STEP_MIN && g && g.cold) {
-    const steps = store.get("climb", {});
-    for (let k = climb.c; k < c; k++) { const [m, n] = steps[k] || [0, 0], w = Math.min(n + 1, LEARN_N); steps[k] = [m + (per - m) / w, w]; }
-    store.set("climb", steps); modelK = null;
-  }
-  climb = { c, t };
-}
-function readyDiag() { const fs = store.get("fix", {}), g = store.get("guess", null), f = k => fs[k] ? "x" + fs[k][0].toFixed(2) + " (" + fs[k][1] + ")" : "-";
-  return "ready model: " + Object.keys(store.get("climb", {})).length + " steps   cold " + f("cold") + "   warm " + f("warm") + "   last miss " + (g && g.miss != null ? (g.miss > 0 ? "+" : "") + g.miss + " min" : "-"); }
-function liveRate() {   // °C per minute over the last 12 min of this session, once there are 2 min of data
-  const t = now(); if (!hist.length || t - hist[hist.length - 1][0] > 20000) hist.push([t, S.temp]); hist = hist.filter(h => h[0] > t - 12 * 60000);
-  const [t0, c0] = hist[0], min = (t - t0) / 60000; return min < 2 || S.temp - c0 < .8 ? null : (S.temp - c0) / min; }
-/* 1.7.0: steps not learned yet follow Newton's law of heating, dT/dt = k (heatEqC - T), so a "ready at" shows from the very first session.
-   k is fitted to the steps this panel has learned (median), so the fill-in bends toward this room as data comes in. */
-let modelK = null;
-function heatK() { if (modelK !== null) return modelK; const ks = Object.entries(store.get("climb", {})).filter(([, [m, n]]) => n >= 2 && m > 0).map(([c, [m]]) => 1 / (m * (CFG.heatEqC - c - .5))).filter(k => k > 0).sort((a, b) => a - b);
-  return modelK = ks.length >= 5 ? ks[ks.length >> 1] : CFG.heatK; }
-function minutesToReady(from, target, rate) {   // learned step, else this session's live rate, else the fitted curve
-  const steps = store.get("climb", {}), goal = target - 1.5, E = CFG.heatEqC, k = heatK(); let m = 0;
-  for (let x = from; x < goal; ) { const c = Math.floor(x), nx = Math.min(c + 1, goal), near = steps[c] || steps[c - 1] || steps[c + 1], per = near ? near[0] : rate ? 1 / rate : Math.min(MAX_STEP_MIN, 1 / (k * Math.max(1, E - x)));   // the first and last step of a climb are never crossed whole, so borrow a neighbour
-    m += (nx - x) * per; x = nx; }
-  return m; }
-/* A panel that missed the start (the phone, opened mid-session) still knows how long the heater has run (onTime - time left) and the temp now.
-   Newton's law of heating: the room closes in on heatEqC at a rate set by how far it already came, so it slows near the top like the real room. */
-function sessionMinutes() {
-  if (!S.onTime || !(S.remaining > 0) || isDrying()) return null;
-  const run = S.onTime - S.remaining; if (run < 3 || run > 180) return null;
-  const g = store.get("guess", null), c0 = g && g.startC != null && wall() - g.made < (run + 10) * 60000 ? g.startC : (store.get("roomSeen", null) || { c: CFG.roomC }).c, E = CFG.heatEqC;
-  if (S.temp - c0 < 2) return null;
-  const k = Math.log((E - c0) / (E - S.temp)) / run; return k > 0 ? Math.log((E - S.temp) / (E - (S.target - 1.5))) / k : null; }
-function eta() { if (!S.active || S.temp == null || S.temp >= S.target - 1.5) return null; const lr = liveRate(), learned = Object.keys(store.get("climb", {})).length > 0;
-  let m = learned ? minutesToReady(S.temp, S.target, lr) : null; if (m === null) m = sessionMinutes(); if (m === null) m = minutesToReady(S.temp, S.target, lr); const g = store.get("guess", null); return m === null ? null : clamp(Math.round(m * fixFor(g ? g.cold : S.temp < CFG.coldC)), 1, 180); }
+/* Ready-time estimate (1.8.0). One model, the same on every panel, so the phone and the wall always agree:
+   heatLagMin after a start the heater has the room moving, then it climbs about heatRateF °F a minute until it's ready.
+   The data showed a near straight line from room temp to 205°F, so two numbers fit it within a few minutes. */
+function minutesToReady(fromC, targetC, ranMin) { const left = (targetC - 1.5 - fromC) * 1.8; return left <= 0 ? 0 : Math.max(0, CFG.heatLagMin - ranMin) + left / CFG.heatRateF; }
+function eta() { if (!S.active || S.temp == null || S.temp >= S.target - 1.5 || isDrying()) return null;
+  const ran = S.onTime && S.remaining > 0 ? S.onTime - S.remaining : CFG.heatLagMin;   // the heater's own timer, so a phone opened mid-session knows it too
+  return clamp(Math.round(minutesToReady(S.temp, S.target, ran)), 1, 180); }
 function isReady() { return S.active && S.temp != null && (S.temp >= S.target - 1.5 || S.atTemp); }
 let lastTgtShown = null, noticeTimer = 0, noticeId = "";
 function notify(title, body, ms, id) { noticeId = id || ""; $("noticeT").textContent = title; $("noticeB").textContent = body || ""; $("notice").classList.add("show"); clearTimeout(noticeTimer); noticeTimer = ms >= 30000 ? 0 : setTimeout(() => $("notice").classList.remove("show"), ms || 9000); wake(); }
@@ -774,11 +718,10 @@ function renderView() { const u = useF ? "°F" : "°C", ready = isReady(), rem =
   $("sleepTemp").textContent = (link && S.rep.active === false ? "Sauna off" : !link ? "Can't reach the sauna" : "Sauna"); }
 function renderExtras(ready, rem, e, link) {
   lightTicks(TK, S.temp == null ? 0 : frac(S.temp));
-  learnClimb();
   const s2 = $("st2"), tr = $("tReady");
   if (S.active) { s2.classList.remove("hidden"); $("s2V").textContent = isDrying() ? dryLeft() : rem > 0 ? hm(rem) : "--";
     if (ready || isDrying() || !e) tr.classList.add("hidden"); else { $("tReadyV").textContent = readyAt("on", e); tr.classList.remove("hidden"); } $("pre").classList.add("hidden"); }
-  else { s2.classList.add("hidden"); tr.classList.add("hidden"); const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, null) * fixFor(S.temp < CFG.coldC);   // off: when it would be ready if started now, under Hold to start
+  else { s2.classList.add("hidden"); tr.classList.add("hidden"); const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, 0);   // off: when it would be ready if started now, under Hold to start
     const pe = $("pre"); if (link && S.phase === "idle" && !holding && pre !== null && pre >= 1) { $("preV").textContent = readyAt("off", Math.round(pre)); pe.classList.remove("hidden"); } else pe.classList.add("hidden"); }
   }
 
@@ -843,7 +786,7 @@ tap($("setWidget"), () => { const k = widgetKey(), done = () => notify("Widget k
   else k.then(t => navigator.clipboard.writeText(t)).then(done, fail); });
 tap($("setDiag"), () => { const d = $("diag"); d.classList.toggle("hidden"); const f = fullyApi();
   d.textContent = ["version " + VERSION + "   up " + Math.round((now() - bootAt) / 60000) + " min", "mode " + (api instanceof MockHarvia ? "mock" : "live") + "   storage " + (store.ok ? "ok" : "UNAVAILABLE") + "   kiosk " + (f ? "fully" : "no"),
-    "online " + S.online + "   device ok " + S.deviceOk + "   last ok " + (S.lastOk ? Math.round((now() - S.lastOk) / 1000) + "s ago" : "never"), "signed in " + Math.round((wall() - store.get("loginAt", wall())) / 864e5) + " days ago", "gpu scale " + quality.scale.toFixed(2) + "   frame " + quality.avg.toFixed(1) + " ms", f ? "battery " + fullyCall("getBatteryLevel") + "%  plugged " + fullyCall("isPlugged") : "", "vp " + innerWidth + "x" + innerHeight + "  dpr " + devicePixelRatio + "  canvas " + cv.width + "x" + cv.height, rawDiag, readyDiag(), (navigator.userAgent.match(/Chrome\/[\d.]+/) || [""])[0], "", "HEATER LOG (" + TRACE.length + ")", ...TRACE.slice(-80).reverse().map(traceLine), "", ...LOG.slice(-60).reverse()].join("\n"); });
+    "online " + S.online + "   device ok " + S.deviceOk + "   last ok " + (S.lastOk ? Math.round((now() - S.lastOk) / 1000) + "s ago" : "never"), "signed in " + Math.round((wall() - store.get("loginAt", wall())) / 864e5) + " days ago", "gpu scale " + quality.scale.toFixed(2) + "   frame " + quality.avg.toFixed(1) + " ms", f ? "battery " + fullyCall("getBatteryLevel") + "%  plugged " + fullyCall("isPlugged") : "", "vp " + innerWidth + "x" + innerHeight + "  dpr " + devicePixelRatio + "  canvas " + cv.width + "x" + cv.height, rawDiag, "ready model: " + CFG.heatRateF + " °F/min after " + CFG.heatLagMin + " min", (navigator.userAgent.match(/Chrome\/[\d.]+/) || [""])[0], "", "HEATER LOG (" + TRACE.length + ")", ...TRACE.slice(-80).reverse().map(traceLine), "", ...LOG.slice(-60).reverse()].join("\n"); });
 tap($("setTrace"), () => { (navigator.clipboard ? navigator.clipboard.writeText(JSON.stringify(TRACE)) : Promise.reject()).then(() => notify("Heater log copied", TRACE.length + " entries. Paste it to Claude."), () => notify("Couldn't copy", "Open Diagnostics and send a photo of the heater log instead.")); });
 
 /* =====================================================  LOGIN FLOW  ===================================================== */
