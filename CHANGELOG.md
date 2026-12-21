@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.3
+
+- Fix: the "ready in" estimate taught itself from the wrong number when the target changed mid-heat-up. A guess made
+  for 221F was checked when the room reached a lowered target, so it looked like the guess ran long and every later
+  estimate got shorter (cold correction drifted x1.14 to x1.06). Each guess now remembers the target it was made for,
+  is checked at that target, and is thrown out if the target is turned down before the room gets there.
+  Estimate only; nothing sent to the heater changed.
+
 ## 1.6.2
 
 - Fix: the session log's "Target" column showed the target the session started with, so a session that started at
