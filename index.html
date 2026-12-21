@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.6.2
+  SAUNA PANEL  ·  build 1.6.3
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -434,7 +434,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -698,13 +698,15 @@ function learnClimb() {
   const g = store.get("guess", null);
   if (!S.active || S.temp == null || isDrying() || dry || api instanceof MockHarvia) { climb = null; if (!S.active && S.lastOk && g && !g.done) { g.done = true; store.set("guess", g); } return; }
   if (now() - S.lastOk > 90000) { climb = null; if (g && !g.bad) { g.bad = true; store.set("guess", g); } return; }   // lost the sauna for a while: times across the gap mean nothing
-  if (g && g.at && !g.done && S.temp >= S.target - 1.5) {   // ready: check this session's guess
+  if (g && g.at && !g.done && !g.bad && g.tgt != null && S.target < g.tgt - .5) { g.bad = true; store.set("guess", g); }   // target turned down: the guess was for a higher target, so it can't be scored
+  const gT = g && g.tgt != null ? g.tgt : S.target;                              // 1.6.3: a guess is checked at the target it was made for
+  if (g && g.at && !g.done && (S.temp >= gT - 1.5 || (g.bad && S.temp >= S.target - 1.5))) {   // ready: check this session's guess
     const real = (wall() - g.at) / 60000, ratio = real / g.raw; g.done = true; g.miss = Math.round(real - g.raw * g.fix);
     if (!g.bad && ratio > .33 && ratio < 3) { const fs = store.get("fix", {}), k = g.cold ? "cold" : "warm", [f, n] = fs[k] || [1, 0], w = Math.min(n + 1, LEARN_N); fs[k] = [f + (ratio - f) / w, w]; store.set("fix", fs); }
     store.set("guess", g); log("ready in " + Math.round(real) + " min, guessed " + Math.round(g.raw * g.fix)); }
   if (isReady()) { climb = null; return; }
   if (g && !g.at && !g.done && !g.bad) { const raw = minutesToReady(S.temp, S.target, null);   // the guess: learned steps only, with real heating still ahead
-    if (raw !== null && raw >= 10) { g.at = wall(); g.raw = raw; g.fix = fixFor(g.cold); store.set("guess", g); } }
+    if (raw !== null && raw >= 10) { g.at = wall(); g.raw = raw; g.fix = fixFor(g.cold); g.tgt = S.target; store.set("guess", g); } }
   const c = Math.floor(S.temp), t = now();
   if (!climb || c < climb.c) { climb = { c, t: null }; return; }              // start, or a dip: wait for a clean crossing
   if (c === climb.c) return;
