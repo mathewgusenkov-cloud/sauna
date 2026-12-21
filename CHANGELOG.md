@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+- The off screen "Start now, ready at" line now uses the panel's one label style exactly (caps, .14em, .78 white,
+  peach time), the same as "Ready at" under the target. Look only.
+
 ## 1.7.0
 
 - "Ready at" everywhere, from the first session. Off screen: "Start now, ready at 7:42 PM" under Hold to start, so you can
