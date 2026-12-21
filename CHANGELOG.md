@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.2
+
+- On screen: "Ready at 12:01 PM" now shows under the target and -/+ keys while it heats. 1.7.0 meant to put it there,
+  but the old line it reused had been hidden while on since an earlier redesign, so only the orb subtitle showed a time.
+  The orb now just says "Heating", so the time isn't shown twice.
+- Removed the old hidden stats line and its styles. Demo: `?demo&slow` heats slowly so the heating screen can be checked.
+
 ## 1.7.1
 
 - The off screen "Start now, ready at" line now uses the panel's one label style exactly (caps, .14em, .78 white,
