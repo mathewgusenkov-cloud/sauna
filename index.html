@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.6.3
+  SAUNA PANEL  ·  build 1.7.0
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -238,6 +238,12 @@ body #slide.glass { transition: left .7s var(--out), bottom .7s var(--out), widt
 body.off #slide #power svg { width: 38% !important; height: 38% !important; stroke-width: 1.9 !important; stroke: rgba(255,255,255,.92) !important; }
 body.off header .name { font-weight: 500 !important; color: #fff !important; }
 /* === v23 END === */
+/* === 1.7.0 START === off: Hold to start sits a little lower, the "ready at if started now" line under it, same caption style === */
+body.off #slide.glass:not(.on):not(.busy) #hint { top: calc(100% + var(--s)*3.25) !important; }
+#slide #pre { position: absolute; top: calc(100% + var(--s)*6.5); left: -120%; right: -120%; text-align: center; white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.75); font-weight: 400; color: rgba(255,255,255,.6); }
+#slide #pre b { font-weight: 400; color: #ffcfa8; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+body:not(.off) #slide #pre, body.modal #slide #pre { display: none; }
+/* === 1.7.0 END === */
 /* v25: goose is baked into the hills texture (still, nested in the grass with a contact shadow); no DOM goose */
 
 /* ==================== POPUP (#notice) - centre liquid glass, X to close ==================== */
@@ -329,7 +335,7 @@ body #slide.glass.on { left: calc(var(--s)*44.825) !important; }
 
   <div id="stats" class="enter" style="--i:1"><div id="st1"><small id="s1L"></small><b id="s1V"></b></div></div>
   
-    <div id="slide" class="enter glass glass--soft" style="--i:3"><span id="hint">&nbsp;</span><button id="power" class="glass" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
+    <div id="slide" class="enter glass glass--soft" style="--i:3"><span id="hint">&nbsp;</span><span id="pre" class="hidden">Start now, ready at <b id="preV"></b></span><button id="power" class="glass" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
 
   <div id="sleep"></div>
 
@@ -434,7 +440,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.6.3";
+const VERSION = "1.7.0";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -454,8 +460,9 @@ const CFG = {
   dryC: 82, dryMin: 50, dryOnTime: 60, dryFromC: 49,   /* dry-out: Turn off after a session that reached 120°F (49°C) holds 180°F (82°C) for 50 min.
                                                        The heater only takes whole hours, so it restarts with onTime 60 as a backstop and the panel stops it at 50 */
   coldC: 40,                          // a session that starts below 104°F is a cold start (walls and rocks at room temperature)
-  roomC: 21, heatEqC: 130,             /* ready time on a panel that missed the start: assume a 70°F room, and a room that would level off near 266°F
-                                         if the thermostat never cut in. heatEqC is the calibration knob: raise it if early guesses run late */
+  roomC: 21, heatEqC: 130, heatK: .012,             /* ready time on a panel that missed the start: assume a 70°F room, and a room that would level off near 266°F
+                                         if the thermostat never cut in. heatEqC is the calibration knob: raise it if early guesses run late.
+                                         heatK (per min) is the starting guess for how fast the room closes in on heatEqC; learned steps replace it */
   deviceStaleMs: 45 * 60000,          // no word from the sauna for this long = treat it as offline
   musicPackage: "com.spotify.music",
   renderScale: 1, base: "https://prod.myharvia-cloud.net",
@@ -682,6 +689,9 @@ const NT = 81; function makeTicks(g, r0, r1, n) { const ns = "http://www.w3.org/
 const TK = makeTicks($("ticks"), 175, 192, NT);
 function lightTicks(arr, f) { const n = Math.round(clamp(f, 0, 1) * (arr.length - 1)); for (let i = 0; i < arr.length; i++) { const on = f > .01 && i <= n; if (arr[i]._on !== on) { arr[i]._on = on; arr[i].classList.toggle("on", on); } } }
 const clockAt = min => new Date(Date.now() + min * 60000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const readyShown = {};   // a ready time only moves when the estimate moves by 2+ min (or every 10 min), so it doesn't tick back and forth with each reading
+function readyAt(key, min) { const at = wall() + min * 60000, p = readyShown[key]; if (!p || Math.abs(at - p.at) >= 120000 || wall() - p.t > 600000) readyShown[key] = { at, t: wall() };
+  return new Date(readyShown[key].at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 const hm = m => Math.floor(m / 60) + ":" + String(m % 60).padStart(2, "0");
 /* Ready-time estimate. It teaches itself from every session this panel sees; nothing to send or upload.
    The room starts near the same temperature every time, so each whole °C takes about the same time to climb.
@@ -714,7 +724,7 @@ function learnClimb() {
   if (climb.t !== null && per <= MAX_STEP_MIN && g && g.cold) {
     const steps = store.get("climb", {});
     for (let k = climb.c; k < c; k++) { const [m, n] = steps[k] || [0, 0], w = Math.min(n + 1, LEARN_N); steps[k] = [m + (per - m) / w, w]; }
-    store.set("climb", steps);
+    store.set("climb", steps); modelK = null;
   }
   climb = { c, t };
 }
@@ -723,10 +733,15 @@ function readyDiag() { const fs = store.get("fix", {}), g = store.get("guess", n
 function liveRate() {   // °C per minute over the last 12 min of this session, once there are 2 min of data
   const t = now(); if (!hist.length || t - hist[hist.length - 1][0] > 20000) hist.push([t, S.temp]); hist = hist.filter(h => h[0] > t - 12 * 60000);
   const [t0, c0] = hist[0], min = (t - t0) / 60000; return min < 2 || S.temp - c0 < .8 ? null : (S.temp - c0) / min; }
-function minutesToReady(from, target, rate) {   // null when some step ahead is neither learned nor covered by a live rate
-  const steps = store.get("climb", {}), goal = target - 1.5; let m = 0;
-  for (let x = from; x < goal; ) { const k = Math.floor(x), nx = Math.min(k + 1, goal), near = steps[k] || steps[k - 1] || steps[k + 1], per = near ? near[0] : rate ? 1 / rate : null;   // the first and last step of a climb are never crossed whole, so borrow a neighbour
-    if (per === null) return null; m += (nx - x) * per; x = nx; }
+/* 1.7.0: steps not learned yet follow Newton's law of heating, dT/dt = k (heatEqC - T), so a "ready at" shows from the very first session.
+   k is fitted to the steps this panel has learned (median), so the fill-in bends toward this room as data comes in. */
+let modelK = null;
+function heatK() { if (modelK !== null) return modelK; const ks = Object.entries(store.get("climb", {})).filter(([, [m, n]]) => n >= 2 && m > 0).map(([c, [m]]) => 1 / (m * (CFG.heatEqC - c - .5))).filter(k => k > 0).sort((a, b) => a - b);
+  return modelK = ks.length >= 5 ? ks[ks.length >> 1] : CFG.heatK; }
+function minutesToReady(from, target, rate) {   // learned step, else this session's live rate, else the fitted curve
+  const steps = store.get("climb", {}), goal = target - 1.5, E = CFG.heatEqC, k = heatK(); let m = 0;
+  for (let x = from; x < goal; ) { const c = Math.floor(x), nx = Math.min(c + 1, goal), near = steps[c] || steps[c - 1] || steps[c + 1], per = near ? near[0] : rate ? 1 / rate : Math.min(MAX_STEP_MIN, 1 / (k * Math.max(1, E - x)));   // the first and last step of a climb are never crossed whole, so borrow a neighbour
+    m += (nx - x) * per; x = nx; }
   return m; }
 /* A panel that missed the start (the phone, opened mid-session) still knows how long the heater has run (onTime - time left) and the temp now.
    Newton's law of heating: the room closes in on heatEqC at a rate set by how far it already came, so it slows near the top like the real room. */
@@ -751,7 +766,7 @@ function renderView() { const u = useF ? "°F" : "°C", ready = isReady(), rem =
   const fresh = S.lastOk && (now() - S.lastOk < 100000 || document.hidden), link = S.online && fresh && S.deviceOk;
   let st; if (!S.lastOk) st = S.online ? "Connecting…" : "Can't reach the sauna · use the wall controller"; else if (!S.online || !fresh) st = "Can't reach the sauna · use the wall controller"; else if (!S.deviceOk) st = "The sauna is offline · use the wall controller";
     else if (holding) st = "Keep holding…"; else if (dry) st = "Starting dry-out"; else if (isDrying()) st = "Drying Sauna Now"; else if (S.phase === "starting") st = now() - S.startedAt > 20000 ? "Still starting…" : "Starting…"; else if (S.phase === "stopping") st = "Stopping…";
-    else if (S.active) st = ready ? "Ready" : e ? "Heating · ready " + clockAt(e) : "Heating";   /* learned curve first, then how far this session has come (works the moment the app opens), then the live rate */
+    else if (S.active) st = ready ? "Ready" : e ? "Heating · ready " + readyAt("on", e) : "Heating";   /* learned curve first, then how far this session has come (works the moment the app opens), then the live rate */
     else if (S.failNote && now() - (S.failAt || 0) < 15 * 60000) st = S.failNote + " · hold to try again";
     else st = "Off";
   const se = $("state"); if (st === "Starting dry-out") { if (!se.querySelector(".dots")) se.innerHTML = st + '<span class="dots"><i>.</i><i>.</i><i>.</i></span>'; } else se.textContent = st; document.body.classList.toggle("off", !(S.active || S.phase === "starting" || dry));
@@ -769,9 +784,9 @@ function renderExtras(ready, rem, e, link) {
   learnClimb();
   const s1 = $("st1"), s2 = $("st2"), stats = $("stats");
   if (S.active) { s2.classList.remove("hidden"); $("s2V").textContent = isDrying() ? dryLeft() : rem > 0 ? hm(rem) : "--";
-    if (ready || isDrying()) s1.classList.add("hidden"); else { $("s1L").textContent = "Ready at"; $("s1V").textContent = e ? clockAt(e) : "--"; s1.classList.remove("hidden"); } stats.style.opacity = 1; }
-  else { s2.classList.add("hidden"); const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, null) * fixFor(S.temp < CFG.coldC);   // only once the whole climb has been learned
-    if (link && pre !== null && pre >= 1) { $("s1L").textContent = "Start now, ready at"; $("s1V").textContent = clockAt(Math.round(pre)); s1.classList.remove("hidden"); stats.style.opacity = .8; } else { s1.classList.add("hidden"); stats.style.opacity = 0; } }
+    if (ready || isDrying()) s1.classList.add("hidden"); else { $("s1L").textContent = "Ready at"; $("s1V").textContent = e ? readyAt("on", e) : "--"; s1.classList.remove("hidden"); } stats.style.opacity = 1; $("pre").classList.add("hidden"); }
+  else { s2.classList.add("hidden"); s1.classList.add("hidden"); stats.style.opacity = 0; const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, null) * fixFor(S.temp < CFG.coldC);   // off: when it would be ready if started now, under Hold to start
+    const pe = $("pre"); if (link && S.phase === "idle" && !holding && pre !== null && pre >= 1) { $("preV").textContent = readyAt("off", Math.round(pre)); pe.classList.remove("hidden"); } else pe.classList.add("hidden"); }
   }
 
 /* =====================================================  CONTROLS  ===================================================== */

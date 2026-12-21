@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+- "Ready at" everywhere, from the first session. Off screen: "Start now, ready at 7:42 PM" under Hold to start, so you can
+  time it for guests. On screen: "Ready at" under the target keeps updating while it heats.
+- The estimate no longer needs every degree learned first. Degrees this panel hasn't seen yet follow the room's heating
+  curve (Newton's law), fitted to the degrees it has learned, so it shows right away and sharpens with every session.
+  Learning stays on the tablet; the Google Sheet is only a backup log.
+- The shown time only moves when the estimate moves by 2+ min, so it doesn't flicker between readings.
+- Hold to start sits a little lower, away from the power key.
+  Nothing sent to the heater changed.
+
 ## 1.6.3
 
 - Fix: the "ready in" estimate taught itself from the wrong number when the target changed mid-heat-up. A guess made
