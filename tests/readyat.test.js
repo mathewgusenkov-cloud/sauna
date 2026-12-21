@@ -11,7 +11,8 @@ ok(minutesToReady(20, 90, null) > m1 + 30, "learned slow steps make the whole es
 S.active = false; S.phase = "idle"; S.temp = 20; S.target = 90; renderExtras(false, 0, null, true);
 ok(!$("pre").classList.contains("hidden") && /\d:\d\d/.test($("preV").textContent), "off: ready-at line shows under Hold to start: " + $("preV").textContent);
 renderExtras(false, 0, null, false); ok($("pre").classList.contains("hidden"), "off and can't reach the sauna: no line");
-S.active = true; renderExtras(false, 240, 40, true); ok($("pre").classList.contains("hidden") && !$("st1").classList.contains("hidden"), "on: line under the target instead");
+S.active = true; renderExtras(false, 240, 40, true); ok($("pre").classList.contains("hidden") && !$("tReady").classList.contains("hidden") && /\d:\d\d/.test($("tReadyV").textContent), "on: Ready at under the target: " + $("tReadyV").textContent);
+renderExtras(true, 240, null, true); ok($("tReady").classList.contains("hidden"), "on and ready: line under the target goes away");
 // the clock doesn't flicker by a minute between readings
 const a = readyAt("t", 40); __T += 10000; const b = readyAt("t", 40.6); __T += 10000; const c = readyAt("t", 44);
 ok(a === b, "a 1-min wobble keeps the same time (" + a + ")"); ok(c !== a, "a real 4-min change moves it (" + c + ")");

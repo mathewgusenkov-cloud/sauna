@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.7.1
+  SAUNA PANEL  ·  build 1.7.2
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -90,8 +90,7 @@ body.modal #hero, body.modal #hint, body.modal #notice, body.modal header .meta 
 #hero .value { min-width: 0; }
 #hero .value::before { display: block; }
 #hero .value small { top: auto; bottom: .55em; }
-#stats { position: absolute; left: 0; right: 0; z-index: 3; display: flex; justify-content: center; gap: calc(var(--s)*10); text-align: center; }
-#stats > div { gap: calc(var(--s)*.8); }body.modal #stats, body.modal #slide { opacity: 0 !important; pointer-events: none; transition: opacity .3s; }
+body.modal #slide { opacity: 0 !important; pointer-events: none; transition: opacity .3s; }
 /* ===== GLASS KIT v3 (Mathew's refs: dark smoked glass cards, hairline edges, warm light rising from the bottom edge) ===== */
 .glass { position: relative; border: 0; border-radius: var(--glass-radius); background: var(--glass-tint); color: #f3ede9; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: manipulation; }
 .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px; z-index: 4; background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05) 45%, rgba(var(--glass-glow), .30)); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
@@ -128,7 +127,6 @@ body.off #ticks, body.off #knob, body.off #track, body.off #prog, body.off #tPil
 /* ===== ember dim screen ===== */
 @keyframes breathe { 0%, 100%{ opacity: .45; transform: scale(.94) rotate(0deg); } 50%{ opacity: 1; transform: scale(1.04) rotate(8deg); } }/* ===== v15: one glass dock for the bottom controls, hold-to-start power button, target box between - and + ===== */
 /* wells inside the dock (ref 2): darker cells with a hairline, no second blur */
-#stats { transition: opacity .6s var(--out), transform .8s var(--out); }
 /* power button: hold to start, tap to turn off */
 #slide.glass, #slide.glass.on, #slide.glass.busy { left: calc(50% - var(--s)*6.5) !important; right: auto !important; width: calc(var(--s)*13); height: calc(var(--s)*13) !important; bottom: calc(var(--s)*13); border-radius: 50%; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background .7s var(--out), box-shadow .7s var(--out), transform .5s var(--spring); }
 #slide.glass.on, #slide.glass.busy { background: radial-gradient(circle at 50% 30%, rgba(80,44,28,.6), rgba(30,14,8,.75) 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -18px 26px -10px rgba(255,128,56,.70), inset 0 0 0 1px rgba(255,160,90,.20), 0 14px 30px rgba(0,0,0,.5), 0 0 46px -8px rgba(255,120,50,.55); }
@@ -158,7 +156,6 @@ body.off #hero .stepper { transform: translateY(calc(var(--s)*-1.5)); }
 #hero .stepper #tWrap::before { content: "Target"; text-transform: uppercase; line-height: 1; }
 /* one pressed + one disabled language for all four segments */
 /* ---------- Ready at: a quiet caption under the orb, tied to the setpoint ---------- */
-body #stats > #st1:not(.hidden) { display: flex; align-items: baseline; gap: calc(var(--s)*.9); }
 /* ---------- Power key: fixed home at the bottom in every state ---------- */
 /* ---------- toast: opaque smoked capsule that lands exactly over the time row ---------- */
 /* === REWORK B END === */
@@ -190,12 +187,10 @@ body #stats > #st1:not(.hidden) { display: flex; align-items: baseline; gap: cal
 body #hero .stepper::before { display: none !important; }
 body #hero .stepper button:active:not([disabled]) { transform: translate(-50%,-50%) scale(.92) !important; background: rgba(255,255,255,.10) !important; }
 /* Ready at: fixed slot just under the target readout */
-body #stats small { font-weight: 400 !important; text-transform: uppercase; font-size: calc(var(--s)*1.75) !important; letter-spacing: .14em !important; color: rgba(255,255,255,.78) !important; }
-body #stats b { letter-spacing: -.005em; line-height: 1; font-weight: 400 !important; color: #ffcfa8 !important; font-variant-numeric: tabular-nums; font-size: calc(var(--s)*1.75) !important; }/* time capsule: centred, body #hero .stepper button[disabled] { opacity: .4 !important; }
+/* time capsule: centred, body #hero .stepper button[disabled] { opacity: .4 !important; }
 /* power: 48px under the capsule, caption readable */
 /* === v17b END === */
 /* === v18 START === target row lowered away from the orb; power + time on one bottom row === */
-body #stats { gap: 0; top: calc(var(--s)*121.5) !important; }
 /* bottom row: power at the left margin, time capsule fills the rest, centres aligned */
 /* === v18 END === */
 /* === v18b START === pro layout spec: one control row, target stack clear of the orb === */
@@ -208,9 +203,6 @@ body #hero .stepper #tWrap::before { flex: 0 0 100% !important; margin: 0 !impor
 body #hero .stepper #tWrap small { font-size: calc(var(--s)*1.5) !important; color: rgba(255,255,255,.5) !important; align-self: flex-start; margin: .2em -1.3em 0 .1em !important; width: 1.2em; position: static !important; }
 body #hero .stepper #tWrap span { position: relative; }
 body #hero .stepper #tWrap { flex-direction: row; }
-/* ready-at line now lives in the orb subtitle; the stats line only shows when off ("Start now, ready at") */
-body:not(.off) #stats { opacity: 0 !important; pointer-events: none; }
-body.off #stats { top: calc(var(--s)*122) !important; }
 /* control row: centre y1088, both pieces 88px tall */
 /* dial chip: glass instead of white */
 body #tPill { background: rgba(255,255,255,.08) !important; color: #fff !important; font-size: calc(var(--s)*2) !important; font-weight: 400 !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 .5px rgba(255,255,255,.18) !important; backdrop-filter: blur(12px) saturate(160%); }
@@ -244,6 +236,9 @@ body.off #slide.glass:not(.on):not(.busy) #hint { top: calc(100% + var(--s)*3.25
 #slide #pre b { font-weight: 400; color: #ffcfa8; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 body:not(.off) #slide #pre, body.modal #slide #pre { display: none; }
 /* === 1.7.0 END === */
+/* === 1.7.2 === on: "Ready at" under the target and -/+ keys, centred, one caption style */
+body #hero .stepper #tReady { position: absolute; left: 50%; top: calc(102.5% + var(--s)*7.25); transform: translateX(-50%); white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.75); font-weight: 400; color: rgba(255,255,255,.78); }
+body #hero .stepper #tReady b { font-weight: 400; color: #ffcfa8; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 /* v25: goose is baked into the hills texture (still, nested in the grass with a contact shadow); no DOM goose */
 
 /* ==================== POPUP (#notice) - centre liquid glass, X to close ==================== */
@@ -300,7 +295,7 @@ body #slide.glass.dryk { animation: dryk .7s var(--spring); }
 #sleep { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
 #app { transition: filter 1.5s; }
 body.asleep #app { filter: brightness(.75); }
-body.asleep header, body.asleep #stats, body.asleep #slide, body.asleep #hero .stepper, body.asleep #tWrap, body.asleep #st2, body.asleep #notice { visibility: hidden; }
+body.asleep header, body.asleep #slide, body.asleep #hero .stepper, body.asleep #tWrap, body.asleep #st2, body.asleep #notice { visibility: hidden; }
 body.asleep .read .now, body.asleep #state { display: none; }
 #sleepFace { display: none; }
 body.asleep #sleepFace { display: grid; justify-items: center; gap: calc(var(--s)*1.9); }
@@ -317,7 +312,6 @@ body #slide.glass.on { left: calc(var(--s)*44.825) !important; }
   header { padding: calc(env(safe-area-inset-top) + var(--s)*2) calc(var(--s)*4) 0; }
   body #slide.glass, body #slide.glass.on, body #slide.glass.busy { left: calc(50% - var(--s)*5.175) !important; bottom: calc(env(safe-area-inset-bottom) + var(--s)*14.25) !important; }
   body.off #slide.glass { left: calc(50% - var(--s)*6.5) !important; bottom: calc(env(safe-area-inset-bottom) + var(--s)*12.25) !important; }
-  body #stats, body.off #stats { top: auto !important; bottom: calc(env(safe-area-inset-bottom) + var(--s)*30) !important; }
   #notice, .sheet .box { width: calc(100% - var(--s)*6); }
   .now { font-size: calc(var(--s)*9.8); }   /* the orb is smaller next to the text than on the tablet, so the temp shrinks to keep °F inside it */
 }
@@ -329,11 +323,10 @@ body #slide.glass.on { left: calc(var(--s)*44.825) !important; }
   <header><div class="name" id="name">Sauna</div><div class="meta"><span id="flag" class="hidden"></span><button id="musicBtn" class="hidden" aria-label="Open Spotify"><span class="sp"></span>Spotify</button><button id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span id="clock"></span></div></header>
 
   <div id="hero" class="fadein"><svg viewBox="0 0 400 400"><defs><radialGradient id="tg" gradientUnits="userSpaceOnUse" cx="200" cy="200" r="200"><stop offset=".86" style="stop-color:var(--glow);stop-opacity:.85"/><stop offset=".905" stop-color="#fff" stop-opacity=".28"/><stop offset=".95" stop-color="#fff" stop-opacity=".95"/><stop offset="1" style="stop-color:var(--glow);stop-opacity:.6"/></radialGradient></defs><g id="ticks"></g><path id="track"/><path id="prog"/><g id="knob"><circle class="hit" r="48"/><circle r="11"/></g></svg><div id="tPill"></div>
-    <div class="read"><div id="sleepFace"><div class="c"><span id="sleepClock"></span><sup id="sleepAmPm"></sup></div><div class="t" id="sleepTemp"></div></div><div class="now"><span id="now">--</span><sup id="unit">°F</sup></div><div id="state">&nbsp;</div><div id="st2" class="hidden"><span id="s2V"></span> left</div><div class="value" id="tWrap"><span id="tVal">--</span><small id="tUnit">°F</small></div></div><div class="stepper"><button id="tDown" class="glass" aria-label="Lower temperature"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="tUp" class="glass" aria-label="Raise temperature"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div></div>
+    <div class="read"><div id="sleepFace"><div class="c"><span id="sleepClock"></span><sup id="sleepAmPm"></sup></div><div class="t" id="sleepTemp"></div></div><div class="now"><span id="now">--</span><sup id="unit">°F</sup></div><div id="state">&nbsp;</div><div id="st2" class="hidden"><span id="s2V"></span> left</div><div class="value" id="tWrap"><span id="tVal">--</span><small id="tUnit">°F</small></div></div><div class="stepper"><button id="tDown" class="glass" aria-label="Lower temperature"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="tUp" class="glass" aria-label="Raise temperature"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><div id="tReady" class="hidden">Ready at <b id="tReadyV"></b></div></div></div>
 
   <div id="notice" role="status"><b id="noticeT"></b><span id="noticeB"></span><button id="noticeX" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
 
-  <div id="stats" class="enter" style="--i:1"><div id="st1"><small id="s1L"></small><b id="s1V"></b></div></div>
   
     <div id="slide" class="enter glass glass--soft" style="--i:3"><span id="hint">&nbsp;</span><span id="pre" class="hidden">Start now, ready at <b id="preV"></b></span><button id="power" class="glass" aria-label="Power"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button></div>
 
@@ -440,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -547,7 +540,7 @@ class Harvia {
 class MockHarvia {
   constructor(fast) { this.fast = fast; this.deviceId = "mock"; this.signed = fast || store.get("mockSigned", false); this.last = now();
     this.r = { displayName: fast ? "The Homebase Banya" : "Mock Sauna", active: 0, light: 0, targetTemp: 90, onTime: 60, tempUnit: 1, statusCodes: 0 }; this.t = { temperature: 21, humidity: 0, remainingTime: 0, heatOn: 0 };
-    window.MOCK = window.MOCK || { latency: fast ? 60 : 350, fail: "none", rejectStart: false, door: false, ratePerSec: fast ? 40 : .08, deviceSilent: false, authDead: false }; }
+    window.MOCK = window.MOCK || { latency: fast ? 60 : 350, fail: "none", rejectStart: false, door: false, ratePerSec: fast ? (qs.has("slow") ? .15 : 40) : .08, deviceSilent: false, authDead: false }; }
   async wait() { const M = window.MOCK; await new Promise(r => setTimeout(r, M.latency)); if (M.fail === "network") throw new AppError("net", "network"); if (M.fail === "http500") throw new AppError("net", "http 500"); if (M.fail === "api") throw new AppError("api", "mock api error"); if (M.authDead || M.fail === "auth") { this.signed = false; store.set("mockSigned", false); throw new AppError("auth", "Refresh Token has expired"); } }
   tick() { const M = window.MOCK, dt = (now() - this.last) / 1000; this.last = now(); const goal = this.r.active ? this.r.targetTemp : 21; const d = goal - this.t.temperature, step = M.ratePerSec * dt * (this.r.active ? 1 : .6);
     this.t.temperature = Math.abs(d) <= step ? goal : this.t.temperature + Math.sign(d) * step; this.t.heatOn = this.r.active && d > .5 ? 1 : 0;
@@ -766,7 +759,7 @@ function renderView() { const u = useF ? "°F" : "°C", ready = isReady(), rem =
   const fresh = S.lastOk && (now() - S.lastOk < 100000 || document.hidden), link = S.online && fresh && S.deviceOk;
   let st; if (!S.lastOk) st = S.online ? "Connecting…" : "Can't reach the sauna · use the wall controller"; else if (!S.online || !fresh) st = "Can't reach the sauna · use the wall controller"; else if (!S.deviceOk) st = "The sauna is offline · use the wall controller";
     else if (holding) st = "Keep holding…"; else if (dry) st = "Starting dry-out"; else if (isDrying()) st = "Drying Sauna Now"; else if (S.phase === "starting") st = now() - S.startedAt > 20000 ? "Still starting…" : "Starting…"; else if (S.phase === "stopping") st = "Stopping…";
-    else if (S.active) st = ready ? "Ready" : e ? "Heating · ready " + readyAt("on", e) : "Heating";   /* learned curve first, then how far this session has come (works the moment the app opens), then the live rate */
+    else if (S.active) st = ready ? "Ready" : "Heating";   /* the ready time sits under the target (1.7.2) */   /* learned curve first, then how far this session has come (works the moment the app opens), then the live rate */
     else if (S.failNote && now() - (S.failAt || 0) < 15 * 60000) st = S.failNote + " · hold to try again";
     else st = "Off";
   const se = $("state"); if (st === "Starting dry-out") { if (!se.querySelector(".dots")) se.innerHTML = st + '<span class="dots"><i>.</i><i>.</i><i>.</i></span>'; } else se.textContent = st; document.body.classList.toggle("off", !(S.active || S.phase === "starting" || dry));
@@ -782,10 +775,10 @@ function renderView() { const u = useF ? "°F" : "°C", ready = isReady(), rem =
 function renderExtras(ready, rem, e, link) {
   lightTicks(TK, S.temp == null ? 0 : frac(S.temp));
   learnClimb();
-  const s1 = $("st1"), s2 = $("st2"), stats = $("stats");
+  const s2 = $("st2"), tr = $("tReady");
   if (S.active) { s2.classList.remove("hidden"); $("s2V").textContent = isDrying() ? dryLeft() : rem > 0 ? hm(rem) : "--";
-    if (ready || isDrying()) s1.classList.add("hidden"); else { $("s1L").textContent = "Ready at"; $("s1V").textContent = e ? readyAt("on", e) : "--"; s1.classList.remove("hidden"); } stats.style.opacity = 1; $("pre").classList.add("hidden"); }
-  else { s2.classList.add("hidden"); s1.classList.add("hidden"); stats.style.opacity = 0; const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, null) * fixFor(S.temp < CFG.coldC);   // off: when it would be ready if started now, under Hold to start
+    if (ready || isDrying() || !e) tr.classList.add("hidden"); else { $("tReadyV").textContent = readyAt("on", e); tr.classList.remove("hidden"); } $("pre").classList.add("hidden"); }
+  else { s2.classList.add("hidden"); tr.classList.add("hidden"); const pre = S.temp == null ? null : minutesToReady(S.temp, S.target, null) * fixFor(S.temp < CFG.coldC);   // off: when it would be ready if started now, under Hold to start
     const pe = $("pre"); if (link && S.phase === "idle" && !holding && pre !== null && pre >= 1) { $("preV").textContent = readyAt("off", Math.round(pre)); pe.classList.remove("hidden"); } else pe.classList.add("hidden"); }
   }
 
