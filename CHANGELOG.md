@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0
+
+- Phone and wall now show the same ready time. Each panel used to learn its own heat-up curve, so they disagreed
+  (12:14 on the phone, 12:01 on the wall). Now every panel uses one model kept in this file: about 5 min for the heater
+  to get the room moving, then about 1.8°F a minute until it's ready. That fits the Dec 18-20 sessions within a few
+  minutes (the old per-panel curve read 10-15 min long). The nightly check refits both numbers from the log.
+- Ready times show to the nearest 5 min and only move when the estimate drifts 3+ min.
+- Off screen line is now just "Ready at 12:35 PM", a size smaller than Hold to start, with an even gap under it.
+- Removed the per-panel learning (heat-up steps, correction factors, live rate) and its stored data.
+
 ## 1.7.2
 
 - On screen: "Ready at 12:01 PM" now shows under the target and -/+ keys while it heats. 1.7.0 meant to put it there,

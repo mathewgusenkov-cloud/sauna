@@ -16,7 +16,7 @@ ok(tablet.includes("SAUNA PANEL"), "nightly reload marker present");
 // heater limits: these go to the heater, so a change must be deliberate. Update this line only on purpose.
 const cfg = k => (app.match(new RegExp("\\b" + k + ": ([\\d.]+)")) || [])[1];
 ok(cfg("maxC") === "105" && cfg("dryC") === "82" && cfg("dryMin") === "50" && cfg("sessionMin") === "240", "heater limits unchanged (maxC 105, dryC 82, dryMin 50, sessionMin 240)");
-for (const t of ["logger", "trace-notice", "misc", "drypredry", "readyguess", "readyat"]) {
+for (const t of ["logger", "trace-notice", "misc", "drypredry", "readyat"]) {
   const out = execFileSync(process.execPath, [path.join(root, "tests/harness.mjs"), path.join(root, "index.html"), path.join(root, "tests/" + t + ".test.js")], { encoding: "utf8" });
   const lines = out.split("\n").filter(l => /^(ok|FAIL|TEST CRASH|ALL PASSED|SOME FAILED)/.test(l)); lines.forEach(l => /^(ok|FAIL)/.test(l) && console.log("     " + l));
   ok(out.includes("ALL PASSED"), t + " behavior tests");
