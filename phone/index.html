@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.7.0
+  SAUNA PANEL  ·  build 1.7.1
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -240,8 +240,8 @@ body.off header .name { font-weight: 500 !important; color: #fff !important; }
 /* === v23 END === */
 /* === 1.7.0 START === off: Hold to start sits a little lower, the "ready at if started now" line under it, same caption style === */
 body.off #slide.glass:not(.on):not(.busy) #hint { top: calc(100% + var(--s)*3.25) !important; }
-#slide #pre { position: absolute; top: calc(100% + var(--s)*6.5); left: -120%; right: -120%; text-align: center; white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.75); font-weight: 400; color: rgba(255,255,255,.6); }
-#slide #pre b { font-weight: 400; color: #ffcfa8; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+#slide #pre { position: absolute; top: calc(100% + var(--s)*6.5); left: -120%; right: -120%; text-align: center; white-space: nowrap; pointer-events: none; text-transform: uppercase; letter-spacing: .14em; font-size: calc(var(--s)*1.75); font-weight: 400; color: rgba(255,255,255,.78); }
+#slide #pre b { font-weight: 400; color: #ffcfa8; letter-spacing: -.005em; font-variant-numeric: tabular-nums; }
 body:not(.off) #slide #pre, body.modal #slide #pre { display: none; }
 /* === 1.7.0 END === */
 /* v25: goose is baked into the hills texture (still, nested in the grass with a contact shadow); no DOM goose */
@@ -440,7 +440,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
