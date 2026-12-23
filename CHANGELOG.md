@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+- Ready-time model refit by the nightly check with the Dec 22 session added: about 6.3 min before the room starts
+  climbing (was 5), then 1.85°F a minute (was 1.8). Dec 18, 20 and 22 heat-ups now land within about 1 min on average.
+  Estimate only; nothing sent to the heater changed.
+
 ## 1.8.0
 
 - Phone and wall now show the same ready time. Each panel used to learn its own heat-up curve, so they disagreed
