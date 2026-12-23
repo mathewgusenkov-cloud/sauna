@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.8.0
+  SAUNA PANEL  ·  build 1.8.1
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -433,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -452,8 +452,8 @@ const CFG = {
   sessionMin: 240,                    // every start asks for a 4 hr session (Xenio applies onTime at the next start, not mid-session)
   dryC: 82, dryMin: 50, dryOnTime: 60, dryFromC: 49,   /* dry-out: Turn off after a session that reached 120°F (49°C) holds 180°F (82°C) for 50 min.
                                                        The heater only takes whole hours, so it restarts with onTime 60 as a backstop and the panel stops it at 50 */
-  heatRateF: 1.8, heatLagMin: 5,     /* ready time: heatLagMin after a start the room climbs about heatRateF °F a minute until it's ready.
-                                         Fitted from the Goose Sauna Log (Dec 18-20: 1.7-2.0 °F/min, 4-6 min before it moves); the nightly check refits both */
+  heatRateF: 1.85, heatLagMin: 6.3, /* ready time: heatLagMin after a start the room climbs about heatRateF °F a minute until it's ready.
+                                         Fitted from the Goose Sauna Log (Dec 18, 20 and 22: 1.7-1.9 °F/min, 5-7 min before it moves); the nightly check refits both */
   deviceStaleMs: 45 * 60000,          // no word from the sauna for this long = treat it as offline
   musicPackage: "com.spotify.music",
   renderScale: 1, base: "https://prod.myharvia-cloud.net",
