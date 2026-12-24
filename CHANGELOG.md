@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+- Session log: "Guess off by" is now scored at the target the room actually got ready at. Dec 23 was guessed for
+  221F but got ready at 180F, so it logged -9 min when the room was really about 13 min slower than the model.
+  If the target is turned below the room temp, the guess is left blank. Log only; nothing on screen or sent to the heater changed.
+
 ## 1.8.1
 
 - Ready-time model refit by the nightly check with the Dec 22 session added: about 6.3 min before the room starts
