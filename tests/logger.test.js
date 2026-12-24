@@ -26,6 +26,16 @@ S.rep.target = 102; S.target = 102; for (let i = 0; i < 5; i++) { S.temp += 5; t
 S.rep.active = false; S.active = false; tick();
 const end2 = LOGQ.filter(r => r.k === "end").pop();
 ok(end2 && end2.tgt === 102, "end summary keeps the raised target (102), not the start one (79): " + (end2 && end2.tgt));
+// 1.8.2: first guess scored at the target it got ready at (Dec 23: guessed for 221F, ready at 180F)
+S.rep.active = true; S.active = true; S.atTemp = false; S.onTime = 240; S.remaining = 240; S.rep.target = 105; S.target = 105; S.temp = 17; tick(); const g221 = sess.eta0; __T += 60 * 60000;
+S.rep.target = 82; S.target = 82; S.temp = 81; tick(); __T += 60000;
+S.rep.active = false; S.active = false; tick();
+const end3 = LOGQ.filter(r => r.k === "end").pop();
+ok(end3.readyMin === 60 && end3.eta0 === Math.round(minutesToReady(17, 82, 0)) && end3.eta0 < g221, "guess re-worked for the target it got ready at (" + g221 + " -> " + end3.eta0 + " min)");
+S.rep.active = true; S.active = true; S.remaining = 240; S.rep.target = 105; S.target = 105; S.temp = 17; tick(); __T += 60 * 60000;
+S.rep.target = 82; S.target = 82; S.temp = 90; tick(); __T += 60000; S.rep.active = false; S.active = false; tick();
+const end4 = LOGQ.filter(r => r.k === "end").pop();
+ok(end4.readyMin === 60 && end4.eta0 === null && end4.eta0Min === null, "target dropped below the room: guess left blank");
 // a reload mid-session keeps the session going
 S.rep.active = true; S.temp = 40; tick(); const id2 = sess.id; __T += 61000; tick();
 ok(JSON.parse(__ls.get("sauna.sess")).id === id2, "running session saved so a reload continues it");
