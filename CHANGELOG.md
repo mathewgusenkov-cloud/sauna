@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.3
+
+- "Ready" no longer stays on after the target is raised. The heater's at-temp flag stays on after a raise, so on Dec 25
+  the panel said Ready for about 17 min with the room at 180-201F and the target at 207F, and hid the "Ready at" time.
+  The panel now remembers the target the room got ready at and only trusts the flag up to that target.
+  A door-open dip at the same target still stays Ready. The demo heater now keeps the flag on after a raise too, like the real one.
+  Display and log only; nothing sent to the heater changed.
+
 ## 1.8.2
 
 - Session log: "Guess off by" is now scored at the target the room actually got ready at. Dec 23 was guessed for
