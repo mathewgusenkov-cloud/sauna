@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.8.2
+  SAUNA PANEL  ·  build 1.8.3
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -433,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.8.2";
+const VERSION = "1.8.3";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -543,7 +543,7 @@ class MockHarvia {
   tick() { const M = window.MOCK, dt = (now() - this.last) / 1000; this.last = now(); const goal = this.r.active ? this.r.targetTemp : 21; const d = goal - this.t.temperature, step = M.ratePerSec * dt * (this.r.active ? 1 : .6);
     this.t.temperature = Math.abs(d) <= step ? goal : this.t.temperature + Math.sign(d) * step; this.t.heatOn = this.r.active && d > .5 ? 1 : 0;
     if (this.r.active) { this.t.remainingTime = Math.max(0, this.t.remainingTime - dt / 60 * (this.fast ? 4 : 1)); if (this.t.remainingTime <= 0) { this.r.active = 0; } }
-    this.r.statusCodes = (M.door ? 2 : 0) | (this.t.heatOn ? 256 : 0) | (this.r.active && d <= 1.5 ? 32 : 0); if (M.door && this.r.active && !this.fast) { this.r.active = 0; this.t.remainingTime = 0; } }
+    this.r.statusCodes = (M.door ? 2 : 0) | (this.t.heatOn ? 256 : 0) | (this.r.active && (d <= 1.5 || this.r.statusCodes & 32) ? 32 : 0);   /* like the real Xenio: "at temp" stays on after a raise */ if (M.door && this.r.active && !this.fast) { this.r.active = 0; this.t.remainingTime = 0; } }
   async init() {} hasSession() { return this.signed; } account() { return this.fast ? "demo" : "mock@example.com"; }
   async login(email, pw) { await new Promise(r => setTimeout(r, 300)); if (window.MOCK.fail === "network") throw new AppError("net", "network"); if (pw === "wrong") throw new AppError("auth", "Incorrect username or password."); this.signed = true; window.MOCK.authDead = false; store.set("mockSigned", true); }
   logout() { this.signed = false; store.set("mockSigned", false); } async findDevice() { await this.wait(); }
@@ -596,6 +596,7 @@ function applyState(st, tl) { const r = st.reported || {}, d = tl.data || {}, wa
   if (S.active && !dry && !isDrying() && S.rep.target != null && S.rep.target !== CFG.dryC && store.get("preDry", null) !== S.rep.target) store.set("preDry", S.rep.target);   // every panel remembers the running session's target, so a dry-out started on another panel still restores it
   if (!S.active && !dry && S.phase === "idle" && S.onTime === CFG.dryOnTime && now() - onTimeFixAt > 60000) {   // after a dry-out: next session 4 hr again, target back to what it was
     onTimeFixAt = now(); const p = { onTime: CFG.sessionMin }, was = store.get("preDry", null); if (was && S.target === CFG.dryC) { p.targetTemp = was; S.target = was; hold.target = now() + CFG.holdMs; } sendCmd(p, "after dry-out"); }
+  if (!S.active || !S.atTemp) readyTgt = null; else if (S.temp != null && (readyTgt === null || S.temp >= S.target - 1.5)) readyTgt = S.target;
   store.set("target", S.target); logTick(r.statusCodes); }
 
 /* =====================================================  SESSION LOGGER  =====================================================
@@ -693,7 +694,8 @@ function minutesToReady(fromC, targetC, ranMin) { const left = (targetC - 1.5 - 
 function eta() { if (!S.active || S.temp == null || S.temp >= S.target - 1.5 || isDrying()) return null;
   const ran = S.onTime && S.remaining > 0 ? S.onTime - S.remaining : CFG.heatLagMin;   // the heater's own timer, so a phone opened mid-session knows it too
   return clamp(Math.round(minutesToReady(S.temp, S.target, ran)), 1, 180); }
-function isReady() { return S.active && S.temp != null && (S.temp >= S.target - 1.5 || S.atTemp); }
+let readyTgt = null;   // 1.8.3: the target the room last got ready at; the heater's "at temp" flag stays on after the target is raised
+function isReady() { return S.active && S.temp != null && (S.temp >= S.target - 1.5 || (S.atTemp && (readyTgt === null || S.target <= readyTgt))); }
 let lastTgtShown = null, noticeTimer = 0, noticeId = "";
 function notify(title, body, ms, id) { noticeId = id || ""; $("noticeT").textContent = title; $("noticeB").textContent = body || ""; $("notice").classList.add("show"); clearTimeout(noticeTimer); noticeTimer = ms >= 30000 ? 0 : setTimeout(() => $("notice").classList.remove("show"), ms || 9000); wake(); }
 $("notice").addEventListener("click", () => $("notice").classList.remove("show"));
