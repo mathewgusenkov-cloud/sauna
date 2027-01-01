@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.8.4
+  SAUNA PANEL  ·  build 1.8.5
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -433,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.8.4";
+const VERSION = "1.8.5";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -559,6 +559,7 @@ const S = { name: String(store.get("name", "Sauna") || "Sauna").slice(0, 40), ac
 let authFails = 0, cancelHold = () => {}, cancelDrag = () => {}, rawDiag = "";
 let lastPollAt = 0, cancelStartsBefore = 0, startGen = 0, lateStartRiskUntil = 0;
 let api = null, useF = store.get("unit", "F") === "F", pulse = 0, fastUntil = 0, polling = false, pollTimer = 0, failCount = 0, wasReady = false, lastTouch = now(), bootAt = now();
+let startPrep = null;   // 1.8.5: a start waiting for the heater to take the 4 hr setting first { until }; the Xenio starts on the length it already holds
 let dry = null, onTimeFixAt = 0;   // dry: the switch-over into a dry-out { t: target °C, on: onTime min, stage: "stopping" | "starting" }
 const isDrying = () => S.active && S.target === CFG.dryC && S.onTime === CFG.dryOnTime;   // works for a dry-out started from any panel
 const hold = {}, pending = {};   // hold[field] = our value wins until this time; pending[field] = { want, until, tries }
@@ -641,15 +642,20 @@ function sendStart(why, gen) { const sentAt = now();
     if (!ok && !(pending.active && pending.active.want && gen === startGen)) lateStartRiskUntil = now() + 90000;                                      // we don't know if that start got through: watch for it landing late
     else if (sentAt < cancelStartsBefore && gen === startGen && !(pending.active && pending.active.want) && !S.active) { log("a start landed after it was cancelled: stopping again"); forceStop("cancel late start", true); }
     return ok; }); }
-function failStart(title, body) { if (dry) { dry = null; title = "Dry-out didn't start"; body = "The sauna is off. Prop the door open so the wood can air out."; } delete pending.active; S.phase = "idle"; cancelStartsBefore = now(); S.failNote = "Didn't start"; S.failAt = now(); notify(title, body, 30000); render(); }
+function failStart(title, body) { startPrep = null; if (dry) { dry = null; title = "Dry-out didn't start"; body = "The sauna is off. Prop the door open so the wood can air out."; } delete pending.active; S.phase = "idle"; cancelStartsBefore = now(); S.failNote = "Didn't start"; S.failAt = now(); notify(title, body, 30000); render(); }
 function start() { if (!S.signedIn || S.phase !== "idle" || S.active) return;
   if (!S.lastOk) return notify("Still connecting", "Give it a few seconds, then try again.");
   if (!S.online) return notify("No connection right now", "Use the controller on the wall to start the sauna.");
   if (!S.deviceOk) return notify("The sauna is offline", "It can't be started from here right now. Use the controller on the wall.");
   if (S.door) return notify("Close the sauna door first", "The heater won't start while the door is open.");
   const gen = ++startGen; lateStartRiskUntil = 0; S.phase = "starting"; S.endedAt = 0; S.failNote = ""; S.startedAt = now(); pulse = 1.1; pending.active = { want: true, sentAt: now(), until: now() + CFG.startVerifyMs, resendAt: now() + CFG.startResendMs, tries: 1 }; render(); log("start requested");
-  sendStart("start", gen).then(ok => { if (!ok && gen === startGen && pending.active && pending.active.want) { lateStartRiskUntil = now() + 90000; failStart("Couldn't reach the sauna", "The start command didn't get through. Check the Wi-Fi, or use the controller on the wall."); forceStop("withdraw failed start"); } goFast(); }); }
-function stop() { if (!S.signedIn || S.phase === "stopping") return; const wasStarting = S.phase === "starting"; cancelStartsBefore = now(); if (wasStarting) lateStartRiskUntil = now() + 90000; S.phase = "stopping"; S.active = false; hold.active = now() + CFG.holdMs; pulse = .4;
+  if (!dry && S.onTime != null && S.onTime !== CFG.sessionMin) {   // 1.8.5: right after a dry-out the heater still holds 60 min (and 180F): put 4 hr and the session's target back first
+    const was = store.get("preDry", null), p = { onTime: CFG.sessionMin };
+    if (was && S.target === CFG.dryC) { p.targetTemp = was; S.target = was; hold.target = now() + CFG.startVerifyMs; }
+    startPrep = { until: now() + 15000 }; pending.active.resendAt = Infinity; sendCmd(p, "session settings"); return goFast(); }
+  launch("start", gen); }
+function launch(why, gen) { sendStart(why, gen).then(ok => { if (!ok && gen === startGen && pending.active && pending.active.want) { lateStartRiskUntil = now() + 90000; failStart("Couldn't reach the sauna", "The start command didn't get through. Check the Wi-Fi, or use the controller on the wall."); forceStop("withdraw failed start"); } goFast(); }); }
+function stop() { if (!S.signedIn || S.phase === "stopping") return; startPrep = null; const wasStarting = S.phase === "starting"; cancelStartsBefore = now(); if (wasStarting) lateStartRiskUntil = now() + 90000; S.phase = "stopping"; S.active = false; hold.active = now() + CFG.holdMs; pulse = .4;
   pending.active = { want: false, sentAt: now(), until: now() + CFG.stopVerifyMs, resendAt: now() + 8000, tries: 1 }; render(); log(wasStarting ? "start cancelled by user" : "stop requested"); sendCmd({ active: 0 }, "stop").then(() => goFast()); }
 
 /* Turn off (a hold) after a real session (120°F+) goes straight into a dry-out: the heater restarts at 180°F for 50 min so sweat and steam
@@ -664,6 +670,8 @@ function dryEnd() { let ds = store.get("dryStart", 0);   // when this dry-out be
 function dryLeft() { const ms = isDrying() ? Math.max(0, dryEnd() - wall()) : CFG.dryMin * 60000, s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 
 function checkPending() { const t = now(), a = pending.active, l = pending.light, g = pending.target, newer = p => S.repFrom > p.sentAt, grace = p => { if (p.graced || (S.lastOk && t - S.lastOk <= 10000 && newer(p))) return false; p.graced = true; p.until = t + CFG.graceMs; schedulePoll(0); return true; };
+  if (startPrep && !(a && a.want && S.rep.active !== true)) startPrep = null;   // stopped, failed or started elsewhere: nothing to launch
+  if (startPrep && (t > startPrep.until || (S.onTime === CFG.sessionMin && t > startPrep.until - 12000))) { startPrep = null; a.sentAt = t; a.until = t + CFG.startVerifyMs; a.resendAt = t + CFG.startResendMs; hold.target = t + CFG.holdMs; launch("start", startGen); return; }
   if (a && a.want) { if (S.rep.active === true && newer(a)) { delete pending.active; S.phase = "idle"; S.active = true; hold.active = 0; pulse = 1; S.lastRem = S.remaining || 60; lateStartRiskUntil = 0; log("start confirmed"); if (dry) { S.onTime = dry.on; dry = null; store.set("dryStart", wall()); log("dry-out running"); } }
     else if (t > a.until) { if (grace(a)) return; log("start NOT accepted by the sauna"); lateStartRiskUntil = t + 90000;      /* never leave a start request hanging in the cloud */
       failStart("The sauna didn't start", S.door ? "The sauna door is open. Close it and try again." : "1. Close the sauna door fully.  2. On the wall controller, press and hold the heater button for 3 seconds, until the display shows “rc on”.  3. Come back and hold power here again."); forceStop("withdraw unconfirmed start"); return; }
