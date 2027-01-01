@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.5
+
+- Fix: a start right after a cancelled dry-out ran on the dry-out's 1 hr clock at 180F. The heater starts on the length it
+  already holds, and on Jan 1 the sauna was restarted 5 sec after the dry-out was stopped, before the panel had put 4 hr back.
+  Now, when the heater still holds a non-4 hr length, the panel first sends 4 hr and the session's target, then starts once the
+  heater reports 4 hr, or after 15 sec at most. A stop during that wait cancels the start. Starts with 4 hr already set, and
+  dry-out starts, go out at once as before. Max temp, cap and the overheat loop are untouched.
+
 ## 1.8.4
 
 - Session log: a normal session set to 180F is now logged at 180F. 180F is also the dry-out temp, so the summary used
