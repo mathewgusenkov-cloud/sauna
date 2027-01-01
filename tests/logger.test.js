@@ -36,6 +36,15 @@ S.rep.active = true; S.active = true; S.remaining = 240; S.rep.target = 105; S.t
 S.rep.target = 82; S.target = 82; S.temp = 90; tick(); __T += 60000; S.rep.active = false; S.active = false; tick();
 const end4 = LOGQ.filter(r => r.k === "end").pop();
 ok(end4.readyMin === 60 && end4.eta0 === null && end4.eta0Min === null, "target dropped below the room: guess left blank");
+// 1.8.4: a normal session set to 180F (82C, same as the dry-out temp) logs that target; dry-out settings arriving with the stop don't replace it
+S.rep.active = true; S.active = true; S.onTime = 240; S.remaining = 240; S.rep.target = 91; S.target = 91; S.temp = 90; tick(); __T += 61000;
+S.rep.target = 82; S.target = 82; tick(); __T += 61000; S.rep.active = false; S.active = false; tick();
+const end5 = LOGQ.filter(r => r.k === "end").pop();
+ok(end5.tgt === 82, "summary logs a 180F target in a normal session: " + end5.tgt);
+S.rep.active = true; S.active = true; S.rep.target = 91; S.target = 91; tick(); __T += 61000;
+S.rep.active = false; S.active = false; S.rep.target = 82; S.target = 82; S.onTime = 60; tick(); S.onTime = 240;
+const end6 = LOGQ.filter(r => r.k === "end").pop();
+ok(end6.tgt === 91, "dry-out settings seen with the stop leave the session's target alone: " + end6.tgt);
 // a reload mid-session keeps the session going
 S.rep.active = true; S.temp = 40; tick(); const id2 = sess.id; __T += 61000; tick();
 ok(JSON.parse(__ls.get("sauna.sess")).id === id2, "running session saved so a reload continues it");

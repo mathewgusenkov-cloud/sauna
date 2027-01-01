@@ -13,7 +13,7 @@
 <meta name="color-scheme" content="dark">
 <title>Sauna Panel</title>
 <!--
-  SAUNA PANEL  ·  build 1.8.3
+  SAUNA PANEL  ·  build 1.8.4
   The wall tablet (/) and phones (/phone/) run this same file. Edit index.html, then run tools/sync.sh to copy it to phone/.
   One self-contained file. No servers of our own. Talks to the MyHarvia cloud exactly as the official app does.
   Nothing secret lives in this file: no password, no device id. It is safe to host publicly.
@@ -433,7 +433,7 @@ var r=function(e,t){return r=Object.setPrototypeOf||{__proto__:[]}instanceof Arr
 <script>
 "use strict";
 /* =====================================================  CONFIG  ===================================================== */
-const VERSION = "1.8.3";
+const VERSION = "1.8.4";
 const CFG = {
   minC: 40, maxC: 105,                // 1.5.1: 221°F. The US Xenio stops at 194°F / 90°C, the EU one at 230°F / 110°C; the sensor is rated to 110°C, so this stays 5°C under.
   pollActiveMs: 10000,                // sauna on, or someone is using the panel
@@ -611,7 +611,7 @@ function logTick(status) {
   const t = wall(), on = S.rep.active === true;
   if (on && !sess) { sess = { id: t, start: t, startC: S.temp, tgt: S.rep.target, peak: S.temp, peakAt: t, readyAt: 0, eta0: null, eta0At: 0 };
     logRec("start", { id: sess.id, c: S.temp, tgt: S.rep.target, dry: isDrying() || dry ? 1 : 0 }); }
-  if (sess) { if (S.rep.target != null && S.rep.target !== CFG.dryC && !isDrying() && !dry) sess.tgt = S.rep.target;   /* summary keeps the target the session ran at, not only the start one */
+  if (sess) { if (on && S.rep.target != null && !isDrying() && !dry) sess.tgt = S.rep.target;   /* summary keeps the target the session ran at, not only the start one */
     if (S.temp != null && (sess.peak == null || S.temp > sess.peak)) { sess.peak = S.temp; sess.peakAt = t; } if (!sess.readyAt && isReady()) { sess.readyAt = t;   /* 1.8.2: score the first guess at the target it actually got ready at */
       if (sess.eta0 != null && sess.etaC != null && S.target !== sess.etaTgt) {
         if (S.temp > S.target + 1) { sess.eta0 = null; sess.eta0At = 0; }   // target turned below the room: nothing fair to score

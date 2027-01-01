@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.4
+
+- Session log: a normal session set to 180F is now logged at 180F. 180F is also the dry-out temp, so the summary used
+  to skip it and keep the setting before it (Dec 30 logged 178F). Dry-out settings that arrive with the stop still don't
+  replace the session's target. Log only; nothing on screen or sent to the heater changed.
+
 ## 1.8.3
 
 - "Ready" no longer stays on after the target is raised. The heater's at-temp flag stays on after a raise, so on Dec 25
